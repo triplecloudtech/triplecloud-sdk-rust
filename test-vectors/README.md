@@ -10,8 +10,9 @@ in this repository first, then in every port.
 | `hash.json` | The unit a study hashes for a request context, and the slot a unit lands in. |
 | `uniformity.json` | Generated ids of every unit type spread evenly over the slots. |
 | `anti_shuffle.json` | Ramping an arm's slot range keeps every unit already in an arm in it. |
+| `evaluate/studies.json` | Evaluating the configs a request names: versions, overrides and, per study, the unit, arm and reason. |
 
-Later stories add files beside `resolve.json`; each file states its own format here.
+Later stories add files beside these; each file states its own format here.
 
 ## How a port runs a file
 
@@ -23,7 +24,8 @@ Later stories add files beside `resolve.json`; each file states its own format h
 4. An unknown `bundle` id, a case that sets both or neither of two exclusive fields, or an
    unknown field is a failure of the runner, reported like any other.
 
-The Rust runner is `crates/triplecloud-evaluator/tests/vectors.rs`.
+The Rust runners live in `crates/triplecloud-evaluator/tests/`; `vectors.rs` runs `resolve.json`,
+and each other section names its own.
 
 ## `resolve.json`
 
@@ -130,9 +132,10 @@ Each case has `name`, `salt`, `workspace_id`, `unit`, `unit_id`, `digest_prefix_
 A port computes the slot of the four inputs and compares it with `slot`. `digest_prefix_hex` is the
 first 8 bytes of the digest as lowercase hexadecimal: a port also checks it, so a wrong byte layout
 shows up before the modulo hides it. It is 16 lowercase hexadecimal digits. The Rust reference
-runner checks it only for consistency with `slot`, because the crate exposes no digest. The cases cover non-ASCII text of 2, 3 and 4 bytes per
-character, empty fields, a 1,000-character id, every unit with one id, and pairs that differ only
-by moving a byte between adjacent fields, which the length prefixes keep apart.
+runner checks it only for consistency with `slot`, because the crate exposes no digest. The cases
+cover non-ASCII text of 2, 3 and 4 bytes per character, empty fields, a 1,000-character id, every
+unit with one id, and pairs that differ only by moving a byte between adjacent fields, which the
+length prefixes keep apart.
 
 ### Unit cases
 
@@ -168,8 +171,8 @@ passes when, for every unit:
 - `sum((observed - expected)^2)` equals `sum_squared_deviation` exactly. It is an integer, so any
   language reproduces it; it pins the distribution, not just its quality.
 - That sum divided by `expected` is at most `max_chi_square`, the 0.999 quantile (upper-tail
-  p = 0.001) of the chi-square distribution with `slot_count - 1` degrees of freedom. `chi_square_critical_value` states how it was
-  computed.
+  p = 0.001) of the chi-square distribution with `slot_count - 1` degrees of freedom.
+  `chi_square_critical_value` states how it was computed.
 
 ## `anti_shuffle.json`
 
@@ -187,3 +190,57 @@ for every step:
 
 A port assigns the arms through the slot-ownership code its evaluation uses, not with range
 arithmetic in the runner; otherwise a port that splits by weight would pass without being tested.
+The two arms of a step never overlap; a runner reports a step whose arms do as a failure.
+
+## `evaluate/`
+
+`evaluate/studies.json` pins what one evaluation call decides. The Rust runner is
+`crates/triplecloud-evaluator/tests/evaluate_vectors.rs`. The expected values were produced by an
+independent implementation (Python `hashlib`), never by the crate.
+
+Top-level keys: `bundles`, encoded as in [`resolve.json`](#bundles), and `cases`.
+
+### Cases
+
+Each case has `name`, `bundle` (which must be accepted), `configs`, `context` and `expect`.
+
+- `configs` lists the config names the request evaluates, in order. A name may repeat and the list
+  may be empty.
+- `context` is the request context, as in the [unit cases](#unit-cases) of `hash.json`.
+- `expect` has one entry per name of `configs`, in the same order, a repeated name answered each
+  time.
+
+A port evaluates each name as follows:
+
+1. Resolve the config as a [resolve case](#resolve-cases) does, with the context's
+   `end_user_org_id` as the org id.
+2. In a resolved document, take every study in document order and select its unit as a unit case
+   does. With no unit, the study is `unit_missing`. Otherwise compute the slot of the study's
+   `salt`, the bundle's `workspace_id`, the unit selected and its id. No arm owning the slot is
+   `no_arm`. An arm owning it while an earlier study of the same layer in this document is already
+   `assigned` is `layer_taken`; else the study is `assigned` that arm.
+3. The overrides are the document's `parameters` with the `parameters` of every assigned arm laid
+   over them. The layer rules make the order irrelevant.
+
+An entry of `expect` has `name`, the name requested, and `outcome`:
+
+| Outcome | Other fields |
+| --- | --- |
+| `not_in_bundle` | none |
+| `invalid_document` | `version_id`, `is_pinned` |
+| `evaluated` | `version_id`, `is_pinned`, `overrides`, `studies`, optional `override_text` |
+
+`overrides` compares like the `parameters` of a resolve case, and `override_text` like its
+`parameter_text`. `studies` has one entry per study of the document served, in document order,
+each with all of these keys:
+
+| Key | Meaning |
+| --- | --- |
+| `study`, `layer` | The study's name and layer. |
+| `unit` | The unit hashed, which a chain may take from past the study's own unit; `null` for `unit_missing`. |
+| `arm` | The arm the request is in; `null` unless `reason` is `assigned`. |
+| `reason` | `assigned`, `no_arm`, `unit_missing` or `layer_taken`. |
+
+`no_arm` and `unit_missing` leave the layer free for a later study. With the layer rules, every
+study of a layer hashes one unit to one slot, so `layer_taken` needs fallback chains that select
+different units for two studies of a layer.

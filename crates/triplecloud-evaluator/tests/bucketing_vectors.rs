@@ -4,57 +4,17 @@
 //! The format is described in `test-vectors/README.md`. Every case is checked and every failure
 //! is collected, so one bad case does not hide the others.
 
-use std::{fs, path::PathBuf};
+mod support;
 
-use serde::{Deserialize, Deserializer};
+use std::collections::BTreeSet;
+
+use serde::Deserialize;
 use serde_json::Value;
+use support::{VectorContext, fail_with, load_vector_file, parse_cases};
 use triplecloud_evaluator::{
     bucketing::compute_slot,
-    context::RequestContext,
     document::{ConfigDocument, SLOT_COUNT, Study, StudyArm, StudyUnit},
 };
-
-fn load_vector_file<T: for<'de> Deserialize<'de>>(file_name: &str) -> T {
-    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../test-vectors")
-        .join(file_name);
-    let text = fs::read_to_string(&path).unwrap();
-    serde_json::from_str(&text).unwrap()
-}
-
-/// The name a case reports under: its `name` when it has one, else its position.
-fn case_label(raw: &Value, index: usize) -> String {
-    raw.get("name")
-        .and_then(Value::as_str)
-        .map_or_else(|| format!("case #{index}"), str::to_owned)
-}
-
-/// Parses each raw case; a malformed one becomes a failure and the rest still run.
-fn parse_cases<T: for<'de> Deserialize<'de>>(
-    raw_cases: &[Value],
-    failures: &mut Vec<String>,
-) -> Vec<T> {
-    let mut cases = Vec::new();
-    for (index, raw) in raw_cases.iter().enumerate() {
-        match serde_json::from_value::<T>(raw.clone()) {
-            Ok(case) => cases.push(case),
-            Err(error) => failures.push(format!(
-                "{}: malformed case: {error}",
-                case_label(raw, index)
-            )),
-        }
-    }
-    cases
-}
-
-fn fail_with(section: &str, total: usize, failures: &[String]) {
-    assert!(
-        failures.is_empty(),
-        "{} of {total} {section} failed:\n{}",
-        failures.len(),
-        failures.join("\n")
-    );
-}
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -83,52 +43,6 @@ struct UnitCase {
     unit: StudyUnit,
     fallback: Value,
     expect: UnitExpectation,
-}
-
-/// A context field is absent or a value; `null` is refused, as `test-vectors/README.md` states.
-fn refuse_null<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
-where
-    D: Deserializer<'de>,
-    T: Deserialize<'de>,
-{
-    T::deserialize(deserializer).map(Some)
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct VectorContext {
-    #[serde(default, deserialize_with = "refuse_null")]
-    end_user_id: Option<String>,
-    #[serde(default, deserialize_with = "refuse_null")]
-    end_user_org_id: Option<String>,
-    #[serde(default, deserialize_with = "refuse_null")]
-    session_id: Option<String>,
-    #[serde(default, deserialize_with = "refuse_null")]
-    trace_id: Option<String>,
-    #[serde(default, deserialize_with = "refuse_null")]
-    call_sequence: Option<u32>,
-}
-
-impl VectorContext {
-    fn to_request_context(&self) -> RequestContext<'_> {
-        let mut context = RequestContext::new();
-        if let Some(end_user_id) = &self.end_user_id {
-            context = context.with_end_user_id(end_user_id);
-        }
-        if let Some(end_user_org_id) = &self.end_user_org_id {
-            context = context.with_end_user_org_id(end_user_org_id);
-        }
-        if let Some(session_id) = &self.session_id {
-            context = context.with_session_id(session_id);
-        }
-        if let Some(trace_id) = &self.trace_id {
-            context = context.with_trace_id(trace_id);
-        }
-        if let Some(call_sequence) = self.call_sequence {
-            context = context.with_call_sequence(call_sequence);
-        }
-        context
-    }
 }
 
 /// A document of one study, parsed by the crate, so the case's unit and fallback are checked by
@@ -392,6 +306,12 @@ const CONTROL: &str = "control";
 const MOVED_IDS_SHOWN: usize = 5;
 
 impl AntiShuffleFile {
+    /// Whether the treatment and control ranges of a step of `width` share a slot.
+    const fn arms_overlap(&self, width: u32) -> bool {
+        self.treatment_start < self.control_start + width
+            && self.control_start < self.treatment_start + width
+    }
+
     /// The study of one step, built by the crate's own parser: treatment `[start, start + width)`
     /// and control likewise.
     fn parse_step_study(&self, width: u32) -> Result<Study, String> {
@@ -431,13 +351,26 @@ fn anti_shuffle_matches_the_vectors() {
         "steps ramp up: widths strictly increase"
     );
     assert!(vectors.steps.len() >= 3, "a ramp has at least three steps");
-    let studies: Vec<Study> = vectors
-        .steps
-        .iter()
-        .map(|step| vectors.parse_step_study(step.width).unwrap())
-        .collect();
+    let mut failures = Vec::new();
+    let mut studies = Vec::with_capacity(vectors.steps.len());
+    for step in &vectors.steps {
+        // The parser refuses overlapping arms too; checked here so the file states it, not the
+        // crate under test.
+        if vectors.arms_overlap(step.width) {
+            failures.push(format!("width {}: the two arms overlap", step.width));
+            continue;
+        }
+        match vectors.parse_step_study(step.width) {
+            Ok(study) => studies.push(study),
+            Err(reason) => failures.push(format!("width {}: {reason}", step.width)),
+        }
+    }
+    if !failures.is_empty() {
+        fail_with("anti-shuffle steps", vectors.steps.len(), &failures);
+    }
     let mut counts = vec![(0_u32, 0_u32); vectors.steps.len()];
     let mut moved_ids = Vec::new();
+    let mut unexpected_arms = BTreeSet::new();
 
     for index in 0..vectors.id_count {
         let id = render_id(&vectors.id_template, index).unwrap();
@@ -448,7 +381,9 @@ fn anti_shuffle_matches_the_vectors() {
             match arm {
                 Some(TREATMENT) => count.0 += 1,
                 Some(CONTROL) => count.1 += 1,
-                Some(other) => panic!("unexpected arm {other:?}"),
+                Some(other) => {
+                    unexpected_arms.insert(other.to_owned());
+                }
                 None => {}
             }
             if earlier_arm.is_some() && arm != earlier_arm {
@@ -458,7 +393,6 @@ fn anti_shuffle_matches_the_vectors() {
         }
     }
 
-    let mut failures = Vec::new();
     for (step, &(treatment, control)) in vectors.steps.iter().zip(&counts) {
         if (treatment, control) != (step.treatment_count, step.control_count) {
             failures.push(format!(
@@ -474,6 +408,9 @@ fn anti_shuffle_matches_the_vectors() {
             &moved_ids[..moved_ids.len().min(MOVED_IDS_SHOWN)]
         ));
     }
+    if !unexpected_arms.is_empty() {
+        failures.push(format!("ids landed in unexpected arms {unexpected_arms:?}"));
+    }
 
-    fail_with("anti-shuffle checks", vectors.steps.len() + 1, &failures);
+    fail_with("anti-shuffle checks", vectors.steps.len() + 2, &failures);
 }
