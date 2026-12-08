@@ -9,7 +9,9 @@ use prost::Message;
 
 use crate::{
     IMPLEMENTED_FEATURE_LEVEL,
+    context::RequestContext,
     document::{ConfigDocument, DocumentError},
+    evaluation::{ConfigDecision, Decision},
     wire::{BundlePayload, ConfigOverrides, PinnedOverrides},
 };
 
@@ -265,6 +267,29 @@ impl Snapshot {
             || config.live.resolve(false),
             |version| version.resolve(true),
         )
+    }
+
+    /// Evaluates the configs `config_names` for one request.
+    ///
+    /// Each name is resolved as [`Self::resolve`] does, with the context's end user org id, and
+    /// answered in request order, a repeated name each time. A config not in the bundle or served
+    /// an invalid document does not stop the others. In a resolved document every study is
+    /// evaluated in document order: the unit the context offers it is hashed with the bundle's
+    /// workspace id, the arm owning the slot assigns the request, and its parameters are laid over
+    /// the document's.
+    pub fn evaluate<'s>(
+        &'s self,
+        config_names: &[&str],
+        context: &RequestContext<'_>,
+    ) -> Decision<'s> {
+        let configs = config_names
+            .iter()
+            .map(|&name| {
+                let resolution = self.resolve(name, context.end_user_org_id());
+                ConfigDecision::new(name, resolution, &self.workspace_id, context)
+            })
+            .collect();
+        Decision::new(configs)
     }
 }
 

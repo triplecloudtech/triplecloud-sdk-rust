@@ -9,6 +9,7 @@
 pub mod bucketing;
 pub mod context;
 pub mod document;
+pub mod evaluation;
 pub mod snapshot;
 pub mod wire;
 
