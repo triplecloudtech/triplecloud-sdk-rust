@@ -7,6 +7,7 @@
 //! `test-vectors/` are the contract; this crate is one implementation of them.
 
 pub mod document;
+pub mod snapshot;
 pub mod wire;
 
 /// The SDK feature level this crate implements, on the scale of the control plane's
