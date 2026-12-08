@@ -22,6 +22,11 @@ before touching code.
   change and needs the same change in every port.
 - `proto/` is a copy of the control plane's and is never edited here. A change to the wire is
   made in the control plane first, then copied byte for byte.
+- `serde_json` MUST keep the features `raw_value` only and MUST NOT enable `arbitrary_precision`:
+  trust depends on this crate, and that feature changes the version ids trust computes.
+- `IMPLEMENTED_FEATURE_LEVEL` MUST be on the scale of trust's SDK feature level.
+- Ids that cross the API (workspace, config name, end user org id) MUST be plain strings used
+  exactly as given; putting them in canonical form is the SDK runtime's job, not this crate's.
 
 ## Before finishing
 
