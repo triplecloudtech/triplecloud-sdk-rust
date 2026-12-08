@@ -238,9 +238,9 @@ impl StudyFallback {
         index: usize,
     ) -> Result<Self, DocumentError> {
         let pointer = || format!("/studies/{index}/fallback");
-        match (raw.exclude, raw.chain) {
-            (Some(true), None) => Ok(Self::Exclude),
-            (None, Some(chain)) => {
+        match raw {
+            RawFallback::Exclude(true) => Ok(Self::Exclude),
+            RawFallback::Chain(chain) => {
                 let Some(&head) = chain.first() else {
                     return Err(DocumentError::ChainTooShort {
                         pointer: pointer(),
@@ -272,9 +272,7 @@ impl StudyFallback {
                 }
                 Ok(Self::Chain(chain))
             }
-            (Some(_), Some(_)) | (Some(false) | None, None) => {
-                Err(DocumentError::FallbackForm { pointer: pointer() })
-            }
+            RawFallback::Exclude(false) => Err(DocumentError::FallbackForm { pointer: pointer() }),
         }
     }
 }
@@ -371,11 +369,13 @@ struct RawStudy {
     arms: Vec<RawArm>,
 }
 
+// Externally tagged, so serde itself refuses an object that is not exactly one of the two forms:
+// an empty one, one with both keys, and one whose second key is an explicit `null`.
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawFallback {
-    exclude: Option<bool>,
-    chain: Option<Vec<StudyUnit>>,
+#[serde(rename_all = "snake_case")]
+enum RawFallback {
+    Exclude(bool),
+    Chain(Vec<StudyUnit>),
 }
 
 #[derive(Deserialize)]
@@ -552,6 +552,18 @@ mod tests {
                 ),
             ),
             ("empty fallback", study_document("end_user", "{}", ONE_ARM)),
+            (
+                "exclude with a null chain",
+                study_document("end_user", r#"{"exclude": true, "chain": null}"#, ONE_ARM),
+            ),
+            (
+                "chain with a null exclude",
+                study_document(
+                    "end_user",
+                    r#"{"exclude": null, "chain": ["end_user", "session"]}"#,
+                    ONE_ARM,
+                ),
+            ),
         ];
 
         for (label, json) in &cases {
