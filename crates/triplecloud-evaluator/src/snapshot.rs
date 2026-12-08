@@ -10,7 +10,7 @@ use prost::Message;
 use crate::{
     IMPLEMENTED_FEATURE_LEVEL,
     document::{ConfigDocument, DocumentError},
-    wire::{BundlePayload, ConfigOverrides},
+    wire::{BundlePayload, ConfigOverrides, PinnedOverrides},
 };
 
 /// Why a payload was refused. A refused payload yields no snapshot, so a caller keeps the one it
@@ -138,34 +138,34 @@ impl ConfigVersion {
 #[derive(Debug)]
 struct ConfigEntry {
     live: ConfigVersion,
-    pins: BTreeMap<String, ConfigVersion>,
+    version_by_org_id: BTreeMap<String, ConfigVersion>,
 }
 
 impl ConfigEntry {
-    fn from_overrides(overrides: ConfigOverrides) -> Result<Self, SnapshotError> {
-        let ConfigOverrides {
-            name,
-            version_id,
-            document,
-            pins,
-        } = overrides;
-        let mut pinned = BTreeMap::new();
+    /// `name` is the config's, borrowed only to name it in a [`SnapshotError::DuplicatePin`].
+    fn new(
+        name: &str,
+        version_id: String,
+        document: &[u8],
+        pins: Vec<PinnedOverrides>,
+    ) -> Result<Self, SnapshotError> {
+        let mut version_by_org_id = BTreeMap::new();
         for pin in pins {
-            match pinned.entry(pin.end_user_org_id) {
-                Entry::Occupied(taken) => {
+            match version_by_org_id.entry(pin.end_user_org_id) {
+                Entry::Occupied(occupied_entry) => {
                     return Err(SnapshotError::DuplicatePin {
-                        config: name,
-                        end_user_org_id: taken.key().clone(),
+                        config: name.to_owned(),
+                        end_user_org_id: occupied_entry.key().clone(),
                     });
                 }
-                Entry::Vacant(free) => {
-                    free.insert(ConfigVersion::new(pin.version_id, &pin.document));
+                Entry::Vacant(vacant_entry) => {
+                    vacant_entry.insert(ConfigVersion::new(pin.version_id, &pin.document));
                 }
             }
         }
         Ok(Self {
-            live: ConfigVersion::new(version_id, &document),
-            pins: pinned,
+            live: ConfigVersion::new(version_id, document),
+            version_by_org_id,
         })
     }
 }
@@ -179,8 +179,14 @@ pub struct Snapshot {
     workspace_id: String,
     environment: String,
     serial: u64,
-    configs: BTreeMap<String, ConfigEntry>,
+    config_by_name: BTreeMap<String, ConfigEntry>,
 }
+
+// Callers share one snapshot across tasks: a field that is not `Send + Sync` must fail the build.
+const _: () = {
+    const fn assert_send_sync<T: Send + Sync>() {}
+    assert_send_sync::<Snapshot>();
+};
 
 impl Snapshot {
     /// Reads the bytes of a verified `BundlePayload` into a snapshot.
@@ -201,14 +207,21 @@ impl Snapshot {
                 implemented: IMPLEMENTED_FEATURE_LEVEL,
             });
         }
-        let mut configs = BTreeMap::new();
+        let mut config_by_name = BTreeMap::new();
         for overrides in payload.configs {
-            match configs.entry(overrides.name.clone()) {
-                Entry::Occupied(taken) => {
-                    return Err(SnapshotError::DuplicateConfig(taken.key().clone()));
+            let ConfigOverrides {
+                name,
+                version_id,
+                document,
+                pins,
+            } = overrides;
+            match config_by_name.entry(name) {
+                Entry::Occupied(occupied_entry) => {
+                    return Err(SnapshotError::DuplicateConfig(occupied_entry.key().clone()));
                 }
-                Entry::Vacant(free) => {
-                    free.insert(ConfigEntry::from_overrides(overrides)?);
+                Entry::Vacant(vacant_entry) => {
+                    let config = ConfigEntry::new(vacant_entry.key(), version_id, &document, pins)?;
+                    vacant_entry.insert(config);
                 }
             }
         }
@@ -216,7 +229,7 @@ impl Snapshot {
             workspace_id: payload.workspace_id,
             environment: payload.environment,
             serial: payload.serial,
-            configs,
+            config_by_name,
         })
     }
 
@@ -242,13 +255,16 @@ impl Snapshot {
     /// the live version. `None` and `Some("")` both mean the request has no org id and are served
     /// the live version.
     pub fn resolve(&self, config_name: &str, end_user_org_id: Option<&str>) -> Resolution<'_> {
-        let Some(entry) = self.configs.get(config_name) else {
+        let Some(config) = self.config_by_name.get(config_name) else {
             return Resolution::NotInBundle;
         };
-        let pin = end_user_org_id
+        let pin_version = end_user_org_id
             .filter(|org| !org.is_empty())
-            .and_then(|org| entry.pins.get(org));
-        pin.map_or_else(|| entry.live.resolve(false), |pinned| pinned.resolve(true))
+            .and_then(|org| config.version_by_org_id.get(org));
+        pin_version.map_or_else(
+            || config.live.resolve(false),
+            |version| version.resolve(true),
+        )
     }
 }
 

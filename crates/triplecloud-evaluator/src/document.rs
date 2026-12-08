@@ -1,7 +1,8 @@
 //! The config document of the registry: parameters and studies, read from canonical JSON.
 //!
-//! Only the shape of one document is checked here. Rules across studies and across arms
-//! (overlapping slots, layers sharing a unit) belong to the control plane's validation.
+//! Only the shape of one document is checked here. The rules across studies and across arms
+//! (overlapping slots, the studies of a layer sharing a unit and a salt) are checked elsewhere in
+//! this crate, when the snapshot is built.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -103,20 +104,23 @@ impl ConfigDocument {
     /// slots outside `0 <= start < end <= SLOT_COUNT`, an empty study name, layer, salt or arm name,
     /// a repeated study name, and a repeated arm name within a study.
     pub fn parse(bytes: &[u8]) -> Result<Self, DocumentError> {
-        let raw: RawDocument = serde_json::from_slice(bytes)?;
-        let mut study_names = BTreeSet::new();
-        let mut studies = Vec::with_capacity(raw.studies.len());
-        for (index, raw_study) in raw.studies.into_iter().enumerate() {
-            if !study_names.insert(raw_study.name.clone()) {
-                return Err(DocumentError::DuplicateStudyName {
-                    pointer: format!("/studies/{index}/name"),
-                    name: raw_study.name,
-                });
-            }
-            studies.push(Study::from_raw(raw_study, index)?);
+        let document: RawDocument = serde_json::from_slice(bytes)?;
+        // A pass of its own, before the studies are consumed, so the names are borrowed, not copied.
+        let study_names = document.studies.iter().map(|study| study.name.as_str());
+        if let Some((index, name)) = find_repeated_name(study_names) {
+            return Err(DocumentError::DuplicateStudyName {
+                pointer: format!("/studies/{index}/name"),
+                name: name.to_owned(),
+            });
         }
+        let studies = document
+            .studies
+            .into_iter()
+            .enumerate()
+            .map(|(index, study)| Study::from_raw(study, index))
+            .collect::<Result<_, _>>()?;
         Ok(Self {
-            parameters: raw.parameters,
+            parameters: document.parameters,
             studies,
         })
     }
@@ -144,27 +148,30 @@ pub struct Study {
 }
 
 impl Study {
-    fn from_raw(raw: RawStudy, index: usize) -> Result<Self, DocumentError> {
-        refuse_empty_string(&raw.name, || format!("/studies/{index}/name"))?;
-        refuse_empty_string(&raw.layer, || format!("/studies/{index}/layer"))?;
-        refuse_empty_string(&raw.salt, || format!("/studies/{index}/salt"))?;
-        let fallback = StudyFallback::from_raw(raw.fallback, raw.unit, index)?;
-        let mut arm_names = BTreeSet::new();
-        let mut arms = Vec::with_capacity(raw.arms.len());
-        for (arm_index, raw_arm) in raw.arms.into_iter().enumerate() {
-            if !arm_names.insert(raw_arm.name.clone()) {
-                return Err(DocumentError::DuplicateArmName {
-                    pointer: format!("/studies/{index}/arms/{arm_index}/name"),
-                    name: raw_arm.name,
-                });
-            }
-            arms.push(StudyArm::from_raw(raw_arm, index, arm_index)?);
+    fn from_raw(study: RawStudy, index: usize) -> Result<Self, DocumentError> {
+        refuse_empty_string(&study.name, || format!("/studies/{index}/name"))?;
+        refuse_empty_string(&study.layer, || format!("/studies/{index}/layer"))?;
+        refuse_empty_string(&study.salt, || format!("/studies/{index}/salt"))?;
+        let fallback = StudyFallback::from_raw(study.fallback, study.unit, index)?;
+        // A pass of its own, before the arms are consumed, so the names are borrowed, not copied.
+        let arm_names = study.arms.iter().map(|arm| arm.name.as_str());
+        if let Some((arm_index, name)) = find_repeated_name(arm_names) {
+            return Err(DocumentError::DuplicateArmName {
+                pointer: format!("/studies/{index}/arms/{arm_index}/name"),
+                name: name.to_owned(),
+            });
         }
+        let arms = study
+            .arms
+            .into_iter()
+            .enumerate()
+            .map(|(arm_index, arm)| StudyArm::from_raw(arm, index, arm_index))
+            .collect::<Result<_, _>>()?;
         Ok(Self {
-            name: raw.name,
-            unit: raw.unit,
-            layer: raw.layer,
-            salt: raw.salt,
+            name: study.name,
+            unit: study.unit,
+            layer: study.layer,
+            salt: study.salt,
             fallback,
             arms,
         })
@@ -242,12 +249,12 @@ pub enum StudyFallback {
 
 impl StudyFallback {
     fn from_raw(
-        raw: RawFallback,
+        fallback: RawFallback,
         study_unit: StudyUnit,
         index: usize,
     ) -> Result<Self, DocumentError> {
         let pointer = || format!("/studies/{index}/fallback");
-        match raw {
+        match fallback {
             RawFallback::Exclude(true) => Ok(Self::Exclude),
             RawFallback::Chain(chain) => {
                 let Some(&head) = chain.first() else {
@@ -269,15 +276,13 @@ impl StudyFallback {
                         found: head.as_str(),
                     });
                 }
-                let mut seen = Vec::with_capacity(chain.len());
-                for unit in &chain {
-                    if seen.contains(unit) {
+                for (position, unit) in chain.iter().enumerate() {
+                    if chain[..position].contains(unit) {
                         return Err(DocumentError::ChainRepeatsUnit {
                             pointer: pointer(),
                             unit: unit.as_str(),
                         });
                     }
-                    seen.push(*unit);
                 }
                 Ok(Self::Chain(chain))
             }
@@ -295,15 +300,15 @@ pub struct StudyArm {
 }
 
 impl StudyArm {
-    fn from_raw(raw: RawArm, study_index: usize, arm_index: usize) -> Result<Self, DocumentError> {
-        refuse_empty_string(&raw.name, || {
+    fn from_raw(arm: RawArm, study_index: usize, arm_index: usize) -> Result<Self, DocumentError> {
+        refuse_empty_string(&arm.name, || {
             format!("/studies/{study_index}/arms/{arm_index}/name")
         })?;
         let pointer = format!("/studies/{study_index}/arms/{arm_index}/slots");
         Ok(Self {
-            name: raw.name,
-            slots: SlotRange::from_bounds(raw.slots[0], raw.slots[1], pointer)?,
-            parameters: raw.parameters,
+            name: arm.name,
+            slots: SlotRange::from_bounds(arm.slots[0], arm.slots[1], pointer)?,
+            parameters: arm.parameters,
         })
     }
 
@@ -370,6 +375,15 @@ fn refuse_empty_string(text: &str, pointer: impl FnOnce() -> String) -> Result<(
         return Err(DocumentError::EmptyString { pointer: pointer() });
     }
     Ok(())
+}
+
+/// The position and text of the first name that repeats an earlier one; serves the study names of
+/// a [`ConfigDocument`] and the arm names of a [`Study`].
+fn find_repeated_name<'a>(names: impl Iterator<Item = &'a str>) -> Option<(usize, &'a str)> {
+    let mut earlier_names = BTreeSet::new();
+    names
+        .enumerate()
+        .find(|&(_, name)| !earlier_names.insert(name))
 }
 
 #[derive(Deserialize)]
