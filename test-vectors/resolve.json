@@ -561,6 +561,188 @@
           ]
         }
       ]
+    },
+    "layer_rules": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": [
+        {
+          "name": "mixed-units-in-layer",
+          "version_id": "mixed-units-in-layer-live",
+          "document": {
+            "parameters": { "model": "base" },
+            "studies": [
+              {
+                "name": "first",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "p1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [0, 5000], "parameters": {} }
+                ]
+              },
+              {
+                "name": "second",
+                "unit": "session",
+                "layer": "planner",
+                "salt": "p1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [5000, 10000], "parameters": {} }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "overlapping-arms",
+          "version_id": "overlapping-arms-live",
+          "document": {
+            "parameters": { "model": "base" },
+            "studies": [
+              {
+                "name": "first",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "p1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [0, 5000], "parameters": {} },
+                  { "name": "b", "slots": [4999, 10000], "parameters": {} }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "mixed-salts-in-layer",
+          "version_id": "mixed-salts-in-layer-live",
+          "document": {
+            "parameters": { "model": "base" },
+            "studies": [
+              {
+                "name": "first",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "p1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [0, 5000], "parameters": {} }
+                ]
+              },
+              {
+                "name": "second",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "p2",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [5000, 10000], "parameters": {} }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "overlapping-arms-in-layer",
+          "version_id": "overlapping-arms-in-layer-live",
+          "document": {
+            "parameters": { "model": "base" },
+            "studies": [
+              {
+                "name": "first",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "p1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [0, 5000], "parameters": {} }
+                ]
+              },
+              {
+                "name": "second",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "p1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [4999, 10000], "parameters": {} }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "parameter-in-two-layers",
+          "version_id": "parameter-in-two-layers-live",
+          "document": {
+            "parameters": { "model": "base" },
+            "studies": [
+              {
+                "name": "first",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "p1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [0, 5000], "parameters": { "model": "o5" } }
+                ]
+              },
+              {
+                "name": "second",
+                "unit": "session",
+                "layer": "writer",
+                "salt": "w1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [0, 5000], "parameters": { "model": "o6" } }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "exclusive-layers",
+          "version_id": "exclusive-layers-live",
+          "document": {
+            "parameters": { "model": "base" },
+            "studies": [
+              {
+                "name": "first",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "p1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [0, 5000], "parameters": { "model": "o5" } }
+                ]
+              },
+              {
+                "name": "second",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "p1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [5000, 10000], "parameters": { "model": "o6" } }
+                ]
+              },
+              {
+                "name": "third",
+                "unit": "session",
+                "layer": "writer",
+                "salt": "w1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [0, 10000], "parameters": { "tone": "short" } }
+                ]
+              }
+            ]
+          }
+        }
+      ]
     }
   },
   "snapshot_cases": [
@@ -1091,6 +1273,67 @@
         "version_id": "wrong-shape-pin-live",
         "is_pinned": false,
         "parameters": { "marker": "live" }
+      }
+    },
+    {
+      "name": "studies of one layer hashing different units are invalid",
+      "bundle": "layer_rules",
+      "config": "mixed-units-in-layer",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "mixed-units-in-layer-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "overlapping arms of one study are invalid",
+      "bundle": "layer_rules",
+      "config": "overlapping-arms",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "overlapping-arms-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "studies of one layer with different salts are invalid",
+      "bundle": "layer_rules",
+      "config": "mixed-salts-in-layer",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "mixed-salts-in-layer-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "overlapping arms of two studies of one layer are invalid",
+      "bundle": "layer_rules",
+      "config": "overlapping-arms-in-layer",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "overlapping-arms-in-layer-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a parameter overridden from two layers is invalid",
+      "bundle": "layer_rules",
+      "config": "parameter-in-two-layers",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "parameter-in-two-layers-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "exclusive layers resolve",
+      "bundle": "layer_rules",
+      "config": "exclusive-layers",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "exclusive-layers-live",
+        "is_pinned": false,
+        "parameters": { "model": "base" }
       }
     }
   ]

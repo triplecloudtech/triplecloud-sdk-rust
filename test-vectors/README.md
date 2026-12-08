@@ -82,12 +82,17 @@ two forms apart so a port proves it treats them alike.
 | Outcome | Meaning | Other fields |
 | --- | --- | --- |
 | `resolved` | The document served parses. | `version_id`, `is_pinned`, `parameters`, optional `parameter_text` |
-| `invalid_document` | The document served is refused by the registry's shape rules. | `version_id`, `is_pinned` |
+| `invalid_document` | The document served is refused by the registry's shape rules or by a layer rule. | `version_id`, `is_pinned` |
 | `not_in_bundle` | The bundle does not list the config. | none |
 
 `version_id` is the version served and `is_pinned` says whether the request's org was pinned to
 it. Only the request that would be served an invalid document sees `invalid_document`; a valid
 pin is served although the live document is invalid, and the reverse.
+
+The layer rules keep a layer exclusive: studies sharing a layer share a unit and a salt, the arms
+of one study do not overlap, arms of different studies of one layer do not overlap, and a
+parameter is overridden by the arms of studies of one layer only (the document's own `parameters`
+do not count). Arms that only touch, `[0, 10)` and `[10, 20)`, do not overlap.
 
 `parameters` is the full parameter map of the served document: a port compares the key set as well
 as the values, after parsing each value as JSON. Numbers compare as IEEE-754 doubles, so `1` equals

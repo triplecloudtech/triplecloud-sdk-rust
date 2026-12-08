@@ -1,9 +1,11 @@
 //! The config document of the registry: parameters and studies, read from canonical JSON.
 //!
-//! Only the shape of one document is checked here: rules that span studies or arms are not checked
-//! by [`ConfigDocument::parse`].
+//! [`ConfigDocument::parse`] checks the shape of a document, then the rules that span its studies and
+//! arms: the control plane's rules that keep a layer exclusive, so that a unit falls in at most one
+//! arm per layer and no parameter answers to two layers. They are checked here too because a bundle
+//! may have been compiled before a rule existed.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, btree_map::Entry};
 
 use serde::Deserialize;
 use serde_json::value::RawValue;
@@ -84,6 +86,39 @@ pub enum DocumentError {
         /// The repeated name.
         name: String,
     },
+    /// A study hashes another kind of unit than the first study of its layer.
+    #[error("{pointer}: studies sharing a layer must share a unit")]
+    MixedUnitsInLayer {
+        /// JSON Pointer of the unit of the first study that differs.
+        pointer: String,
+    },
+    /// Two arms of one study own a slot in common.
+    #[error("{pointer}: an arm's slots must not overlap another arm's")]
+    OverlappingArms {
+        /// JSON Pointer of the slots of the first arm, in document order, that overlaps another.
+        pointer: String,
+    },
+    /// A study carries another salt than the first study of its layer.
+    #[error("{pointer}: studies sharing a layer must share a salt")]
+    MixedSaltsInLayer {
+        /// JSON Pointer of the salt of the first study that differs.
+        pointer: String,
+    },
+    /// Arms of two studies of one layer own a slot in common.
+    #[error("{pointer}: an arm's slots must not overlap an arm of another study in its layer")]
+    OverlappingArmsInLayer {
+        /// JSON Pointer of the slots of the first arm, in document order, that overlaps an arm of
+        /// another study.
+        pointer: String,
+    },
+    /// Arms of studies of two layers override one parameter. The document's own `parameters` are
+    /// defaults and do not count.
+    #[error("{pointer}: a parameter may be overridden by studies of one layer only")]
+    ParameterInTwoLayers {
+        /// JSON Pointer of the first override, in document order, made from a layer other than
+        /// the one that overrode the parameter first.
+        pointer: String,
+    },
 }
 
 /// A parsed config document, holding to every rule [`ConfigDocument::parse`] enforces.
@@ -102,6 +137,15 @@ impl ConfigDocument {
     /// `{"exclude": true}` or a chain of at least two distinct units headed by the study's unit,
     /// slots outside `0 <= start < end <= SLOT_COUNT`, an empty study name, layer, salt or arm name,
     /// a repeated study name, and a repeated arm name within a study.
+    ///
+    /// A document of that shape is then refused when it breaks a layer rule; only the first broken
+    /// rule is reported, in the control plane's rule order: studies of a layer share a unit
+    /// ([`DocumentError::MixedUnitsInLayer`]), arms of a study do not overlap
+    /// ([`DocumentError::OverlappingArms`]), studies of a layer share a salt
+    /// ([`DocumentError::MixedSaltsInLayer`]), arms of different studies of a layer do not overlap
+    /// ([`DocumentError::OverlappingArmsInLayer`]), and a parameter is overridden from one layer
+    /// only ([`DocumentError::ParameterInTwoLayers`]). Within a rule, the first offending member in
+    /// document order is named.
     pub fn parse(bytes: &[u8]) -> Result<Self, DocumentError> {
         let document: RawDocument = serde_json::from_slice(bytes)?;
         // A pass of its own, before the studies are consumed, so the names are borrowed, not copied.
@@ -112,16 +156,91 @@ impl ConfigDocument {
                 name: name.to_owned(),
             });
         }
-        let studies = document
+        let studies: Vec<Study> = document
             .studies
             .into_iter()
             .enumerate()
             .map(|(index, study)| Study::from_raw(study, index))
             .collect::<Result<_, _>>()?;
+        Self::refuse_broken_layer_rules(&studies)?;
         Ok(Self {
             parameters: document.parameters,
             studies,
         })
+    }
+
+    /// The layer rules, in the control plane's rule order (its rules 4, 6, 7, 8 and 9); the first
+    /// broken one is the error.
+    fn refuse_broken_layer_rules(studies: &[Study]) -> Result<(), DocumentError> {
+        if let Some(index) = Self::find_layer_mismatch(studies, Study::unit) {
+            return Err(DocumentError::MixedUnitsInLayer {
+                pointer: format!("/studies/{index}/unit"),
+            });
+        }
+        let mut arms = PlacedArm::collect(studies);
+        if let Some(position) = PlacedArm::find_first_overlap(&mut arms, |arm| arm.study_index) {
+            return Err(DocumentError::OverlappingArms {
+                pointer: position.slots_pointer(),
+            });
+        }
+        if let Some(index) = Self::find_layer_mismatch(studies, Study::salt) {
+            return Err(DocumentError::MixedSaltsInLayer {
+                pointer: format!("/studies/{index}/salt"),
+            });
+        }
+        // The arms of each study are disjoint by now, so every overlap within a layer is between
+        // arms of two studies.
+        if let Some(position) = PlacedArm::find_first_overlap(&mut arms, |arm| arm.layer) {
+            return Err(DocumentError::OverlappingArmsInLayer {
+                pointer: position.slots_pointer(),
+            });
+        }
+        if let Some(pointer) = Self::find_parameter_in_two_layers(studies) {
+            return Err(DocumentError::ParameterInTwoLayers { pointer });
+        }
+        Ok(())
+    }
+
+    /// The index of the first study whose `member` differs from the first study of its layer.
+    fn find_layer_mismatch<'a, T: PartialEq>(
+        studies: &'a [Study],
+        member: impl Fn(&'a Study) -> T,
+    ) -> Option<usize> {
+        let mut member_by_layer: BTreeMap<&str, T> = BTreeMap::new();
+        studies.iter().enumerate().find_map(|(index, study)| {
+            let value = member(study);
+            match member_by_layer.entry(study.layer()) {
+                Entry::Vacant(vacant_entry) => {
+                    vacant_entry.insert(value);
+                    None
+                }
+                Entry::Occupied(occupied_entry) => {
+                    (*occupied_entry.get() != value).then_some(index)
+                }
+            }
+        })
+    }
+
+    /// The pointer of the first arm parameter, in document order, overridden by a layer other than
+    /// the first layer to override it.
+    fn find_parameter_in_two_layers(studies: &[Study]) -> Option<String> {
+        let mut layer_by_parameter: BTreeMap<&str, &str> = BTreeMap::new();
+        for (study_index, study) in studies.iter().enumerate() {
+            for (arm_index, arm) in study.arms.iter().enumerate() {
+                for name in arm.parameters.keys() {
+                    let owner = *layer_by_parameter.entry(name).or_insert(&study.layer);
+                    if owner != study.layer {
+                        // A JSON Pointer segment escapes `~` before `/`, so `~1` is not read back
+                        // as an escaped `/`.
+                        let segment = name.replace('~', "~0").replace('/', "~1");
+                        return Some(format!(
+                            "/studies/{study_index}/arms/{arm_index}/parameters/{segment}"
+                        ));
+                    }
+                }
+            }
+        }
+        None
     }
 
     /// The parameter values of the config, each as the JSON text it was written with.
@@ -364,6 +483,91 @@ impl SlotRange {
     /// Whether `slot` lies in the range; the end is excluded.
     pub const fn contains(self, slot: u32) -> bool {
         self.start <= slot && slot < self.end
+    }
+}
+
+/// An arm's slots and where the arm sits in the document, for the overlap rules of
+/// [`ConfigDocument`].
+#[derive(Debug, Clone, Copy)]
+struct PlacedArm<'a> {
+    study_index: usize,
+    arm_index: usize,
+    layer: &'a str,
+    slots: SlotRange,
+}
+
+impl<'a> PlacedArm<'a> {
+    fn collect(studies: &'a [Study]) -> Vec<Self> {
+        let arm_count = studies.iter().map(|study| study.arms.len()).sum();
+        let mut arms = Vec::with_capacity(arm_count);
+        for (study_index, study) in studies.iter().enumerate() {
+            for (arm_index, arm) in study.arms.iter().enumerate() {
+                arms.push(Self {
+                    study_index,
+                    arm_index,
+                    layer: &study.layer,
+                    slots: arm.slots,
+                });
+            }
+        }
+        arms
+    }
+
+    /// The position, first in document order, of an arm whose slots overlap another arm of its
+    /// `group` (its study, or its layer). Reorders `arms`.
+    ///
+    /// One sort by group and start, then one sweep holding the arm of the group that reaches
+    /// furthest so far. An arm overlaps an earlier-starting one exactly when it starts before the
+    /// furthest end seen, so it and the held arm are marked. An arm that replaces the held one
+    /// without starting before its end overlaps neither it nor anything after it, so every
+    /// overlapping arm is marked, not only one of each pair.
+    fn find_first_overlap<G: Ord>(
+        arms: &mut [Self],
+        group: impl Fn(&Self) -> G,
+    ) -> Option<ArmPosition> {
+        arms.sort_by(|left, right| {
+            (group(left), left.slots.start).cmp(&(group(right), right.slots.start))
+        });
+        let mut first: Option<ArmPosition> = None;
+        let mut furthest: Option<&Self> = None;
+        for arm in arms.iter() {
+            match furthest {
+                Some(held) if group(held) == group(arm) && arm.slots.start < held.slots.end => {
+                    first = first
+                        .into_iter()
+                        .chain([arm.position(), held.position()])
+                        .min();
+                    if arm.slots.end > held.slots.end {
+                        furthest = Some(arm);
+                    }
+                }
+                Some(_) | None => furthest = Some(arm),
+            }
+        }
+        first
+    }
+
+    const fn position(&self) -> ArmPosition {
+        ArmPosition {
+            study_index: self.study_index,
+            arm_index: self.arm_index,
+        }
+    }
+}
+
+/// Where an arm sits in a document; orders as the document does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct ArmPosition {
+    study_index: usize,
+    arm_index: usize,
+}
+
+impl ArmPosition {
+    fn slots_pointer(self) -> String {
+        format!(
+            "/studies/{}/arms/{}/slots",
+            self.study_index, self.arm_index
+        )
     }
 }
 
@@ -734,5 +938,375 @@ mod tests {
             matches!(&empty_arm_name_error, DocumentError::EmptyString { pointer } if pointer == "/studies/0/arms/1/name"),
             "{empty_arm_name_error:?}"
         );
+    }
+
+    /// A document of one study per entry `(layer, unit, salt, arms as JSON text)`, the studies
+    /// named `s0`, `s1`, ... in order.
+    fn layered_document(studies: &[(&str, &str, &str, &str)]) -> String {
+        let studies: Vec<String> = studies
+            .iter()
+            .enumerate()
+            .map(|(index, (layer, unit, salt, arms))| {
+                format!(
+                    r#"{{"name": "s{index}", "unit": "{unit}", "layer": "{layer}",
+                    "salt": "{salt}", "fallback": {{"exclude": true}}, "arms": {arms}}}"#
+                )
+            })
+            .collect();
+        format!(
+            r#"{{"parameters": {{"shared": 0}}, "studies": [{}]}}"#,
+            studies.join(", ")
+        )
+    }
+
+    /// The pointer a layer rule refusal names, with the name of its variant.
+    fn layer_rule_refusal(error: &DocumentError) -> Option<(&'static str, &str)> {
+        match error {
+            DocumentError::MixedUnitsInLayer { pointer } => Some(("mixed_units", pointer)),
+            DocumentError::OverlappingArms { pointer } => Some(("overlapping_arms", pointer)),
+            DocumentError::MixedSaltsInLayer { pointer } => Some(("mixed_salts", pointer)),
+            DocumentError::OverlappingArmsInLayer { pointer } => {
+                Some(("overlapping_arms_in_layer", pointer))
+            }
+            DocumentError::ParameterInTwoLayers { pointer } => {
+                Some(("parameter_in_two_layers", pointer))
+            }
+            DocumentError::Shape(_)
+            | DocumentError::FallbackForm { .. }
+            | DocumentError::ChainTooShort { .. }
+            | DocumentError::ChainRepeatsUnit { .. }
+            | DocumentError::ChainWrongHead { .. }
+            | DocumentError::SlotsOutOfRange { .. }
+            | DocumentError::EmptyString { .. }
+            | DocumentError::DuplicateStudyName { .. }
+            | DocumentError::DuplicateArmName { .. } => None,
+        }
+    }
+
+    const ARM_0_10: &str = r#"[{"name": "a", "slots": [0, 10], "parameters": {}}]"#;
+    const ARM_20_30: &str = r#"[{"name": "a", "slots": [20, 30], "parameters": {}}]"#;
+
+    /// Asserts each case `(label, document, rule, pointer)` is refused by that layer rule, naming
+    /// that pointer.
+    fn assert_layer_refusals(cases: &[(&str, String, &str, &str)]) {
+        for (label, json, expected_rule, expected_pointer) in cases {
+            let error = ConfigDocument::parse(json.as_bytes()).unwrap_err();
+            assert_eq!(
+                layer_rule_refusal(&error),
+                Some((*expected_rule, *expected_pointer)),
+                "{label}: {error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn refuses_a_unit_or_salt_other_than_the_first_of_the_layer() {
+        assert_layer_refusals(&[
+            (
+                "a unit other than the layer's, behind a study of another layer",
+                layered_document(&[
+                    ("l", "trace", "x", ARM_0_10),
+                    ("m", "session", "y", ARM_0_10),
+                    ("l", "session", "x", ARM_20_30),
+                ]),
+                "mixed_units",
+                "/studies/2/unit",
+            ),
+            (
+                "a salt other than the layer's",
+                layered_document(&[
+                    ("l", "trace", "x", ARM_0_10),
+                    ("l", "trace", "y", ARM_20_30),
+                ]),
+                "mixed_salts",
+                "/studies/1/salt",
+            ),
+        ]);
+    }
+
+    #[test]
+    fn refuses_overlapping_arms_of_a_study_naming_the_first_in_document_order() {
+        assert_layer_refusals(&[
+            (
+                "two arms of one study overlap; the held arm is the first",
+                layered_document(&[
+                    ("l", "trace", "x", ARM_0_10),
+                    (
+                        "m",
+                        "trace",
+                        "y",
+                        r#"[{"name": "a", "slots": [0, 10], "parameters": {}},
+                            {"name": "b", "slots": [20, 30], "parameters": {}},
+                            {"name": "c", "slots": [25, 40], "parameters": {}}]"#,
+                    ),
+                ]),
+                "overlapping_arms",
+                "/studies/1/arms/1/slots",
+            ),
+            (
+                "an arm inside a longer arm of its study, listed first",
+                layered_document(&[(
+                    "l",
+                    "trace",
+                    "x",
+                    r#"[{"name": "a", "slots": [40, 50], "parameters": {}},
+                        {"name": "b", "slots": [0, 100], "parameters": {}}]"#,
+                )]),
+                "overlapping_arms",
+                "/studies/0/arms/0/slots",
+            ),
+            (
+                "an arm reached only by an arm that outgrew the first one held",
+                layered_document(&[(
+                    "l",
+                    "trace",
+                    "x",
+                    r#"[{"name": "a", "slots": [50, 60], "parameters": {}},
+                        {"name": "b", "slots": [0, 10], "parameters": {}},
+                        {"name": "c", "slots": [5, 100], "parameters": {}}]"#,
+                )]),
+                "overlapping_arms",
+                "/studies/0/arms/0/slots",
+            ),
+        ]);
+    }
+
+    #[test]
+    fn refuses_overlapping_arms_of_a_layer_naming_the_first_in_document_order() {
+        assert_layer_refusals(&[
+            (
+                "a later arm inside an earlier study's arm of the layer",
+                layered_document(&[
+                    (
+                        "l",
+                        "trace",
+                        "x",
+                        r#"[{"name": "a", "slots": [0, 100], "parameters": {}}]"#,
+                    ),
+                    (
+                        "l",
+                        "trace",
+                        "x",
+                        r#"[{"name": "a", "slots": [50, 60], "parameters": {}}]"#,
+                    ),
+                ]),
+                "overlapping_arms_in_layer",
+                "/studies/0/arms/0/slots",
+            ),
+            (
+                "an overlap behind a longer arm of a third study",
+                layered_document(&[
+                    (
+                        "l",
+                        "trace",
+                        "x",
+                        r#"[{"name": "a", "slots": [90, 100], "parameters": {}}]"#,
+                    ),
+                    (
+                        "l",
+                        "trace",
+                        "x",
+                        r#"[{"name": "a", "slots": [0, 95], "parameters": {}}]"#,
+                    ),
+                    (
+                        "l",
+                        "trace",
+                        "x",
+                        r#"[{"name": "a", "slots": [10, 20], "parameters": {}}]"#,
+                    ),
+                ]),
+                "overlapping_arms_in_layer",
+                "/studies/0/arms/0/slots",
+            ),
+            (
+                "an overlap between the second arms of two studies",
+                layered_document(&[
+                    (
+                        "l",
+                        "trace",
+                        "x",
+                        r#"[{"name": "a", "slots": [0, 10], "parameters": {}},
+                            {"name": "b", "slots": [30, 40], "parameters": {}}]"#,
+                    ),
+                    (
+                        "l",
+                        "trace",
+                        "x",
+                        r#"[{"name": "a", "slots": [10, 20], "parameters": {}},
+                            {"name": "b", "slots": [39, 50], "parameters": {}}]"#,
+                    ),
+                ]),
+                "overlapping_arms_in_layer",
+                "/studies/0/arms/1/slots",
+            ),
+        ]);
+    }
+
+    #[test]
+    fn refuses_a_parameter_overridden_from_a_second_layer() {
+        assert_layer_refusals(&[(
+            "a parameter overridden from a second layer",
+            layered_document(&[
+                (
+                    "l",
+                    "trace",
+                    "x",
+                    r#"[{"name": "a", "slots": [0, 10], "parameters": {"a/b~c": 1}}]"#,
+                ),
+                (
+                    "m",
+                    "session",
+                    "y",
+                    r#"[{"name": "a", "slots": [0, 10], "parameters": {"other": 1}},
+                            {"name": "b", "slots": [10, 20], "parameters": {"a/b~c": 2}}]"#,
+                ),
+            ]),
+            "parameter_in_two_layers",
+            "/studies/1/arms/1/parameters/a~1b~0c",
+        )]);
+    }
+
+    #[test]
+    fn reports_only_the_first_broken_layer_rule_in_rule_order() {
+        let overlapping_arms = r#"[{"name": "a", "slots": [0, 10], "parameters": {"p": 1}},
+            {"name": "b", "slots": [5, 15], "parameters": {}}]"#;
+        let cases: Vec<(&str, String, &str)> = vec![
+            (
+                "mixed units in a later study beat overlapping arms in an earlier one",
+                layered_document(&[
+                    ("l", "trace", "x", overlapping_arms),
+                    ("l", "session", "y", ARM_0_10),
+                ]),
+                "mixed_units",
+            ),
+            (
+                "overlapping arms beat mixed salts",
+                layered_document(&[
+                    ("l", "trace", "x", ARM_0_10),
+                    ("l", "trace", "y", overlapping_arms),
+                ]),
+                "overlapping_arms",
+            ),
+            (
+                "mixed salts beat an overlap in the layer",
+                layered_document(&[("l", "trace", "x", ARM_0_10), ("l", "trace", "y", ARM_0_10)]),
+                "mixed_salts",
+            ),
+            (
+                "an overlap in the layer beats a parameter in two layers",
+                layered_document(&[
+                    (
+                        "l",
+                        "trace",
+                        "x",
+                        r#"[{"name": "a", "slots": [0, 10], "parameters": {"p": 1}}]"#,
+                    ),
+                    (
+                        "m",
+                        "trace",
+                        "y",
+                        r#"[{"name": "a", "slots": [0, 10], "parameters": {"p": 2}}]"#,
+                    ),
+                    ("m", "trace", "y", ARM_0_10),
+                ]),
+                "overlapping_arms_in_layer",
+            ),
+        ];
+
+        for (label, json, expected_rule) in &cases {
+            let error = ConfigDocument::parse(json.as_bytes()).unwrap_err();
+            assert_eq!(
+                layer_rule_refusal(&error).map(|(rule, _)| rule),
+                Some(*expected_rule),
+                "{label}: {error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn accepts_layouts_the_layer_rules_allow() {
+        let cases: Vec<(&str, String)> = vec![
+            (
+                "one study per layer, units, salts and slots all different or overlapping",
+                layered_document(&[
+                    (
+                        "l",
+                        "trace",
+                        "x",
+                        r#"[{"name": "a", "slots": [0, 100], "parameters": {"p": 1}}]"#,
+                    ),
+                    (
+                        "m",
+                        "session",
+                        "y",
+                        r#"[{"name": "a", "slots": [50, 60], "parameters": {"q": 1}}]"#,
+                    ),
+                    (
+                        "n",
+                        "end_user",
+                        "z",
+                        r#"[{"name": "a", "slots": [0, 10000], "parameters": {"shared": 1}}]"#,
+                    ),
+                ]),
+            ),
+            (
+                "two studies of one layer with one salt and disjoint arms",
+                layered_document(&[
+                    (
+                        "l",
+                        "trace",
+                        "x",
+                        r#"[{"name": "a", "slots": [0, 10], "parameters": {}},
+                            {"name": "b", "slots": [50, 60], "parameters": {}}]"#,
+                    ),
+                    (
+                        "l",
+                        "trace",
+                        "x",
+                        r#"[{"name": "a", "slots": [20, 40], "parameters": {}}]"#,
+                    ),
+                ]),
+            ),
+            (
+                "arms touching at a boundary, in one study and across studies of a layer",
+                layered_document(&[
+                    (
+                        "l",
+                        "trace",
+                        "x",
+                        r#"[{"name": "a", "slots": [0, 10], "parameters": {}},
+                            {"name": "b", "slots": [10, 20], "parameters": {}}]"#,
+                    ),
+                    (
+                        "l",
+                        "trace",
+                        "x",
+                        r#"[{"name": "a", "slots": [20, 30], "parameters": {}}]"#,
+                    ),
+                ]),
+            ),
+            (
+                "one parameter overridden by two studies of one layer",
+                layered_document(&[
+                    (
+                        "l",
+                        "trace",
+                        "x",
+                        r#"[{"name": "a", "slots": [0, 10], "parameters": {"p": 1}}]"#,
+                    ),
+                    (
+                        "l",
+                        "trace",
+                        "x",
+                        r#"[{"name": "a", "slots": [10, 20], "parameters": {"p": 2}}]"#,
+                    ),
+                ]),
+            ),
+        ];
+
+        for (label, json) in &cases {
+            let parsed = ConfigDocument::parse(json.as_bytes());
+            assert!(parsed.is_ok(), "{label}: {parsed:?}");
+        }
     }
 }
