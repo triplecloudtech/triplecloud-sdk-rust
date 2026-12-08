@@ -1,0 +1,481 @@
+{
+  "bundles": {
+    "identity": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": []
+    },
+    "feature_level_1": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "min_sdk_feature_level": 1,
+      "configs": []
+    },
+    "feature_level_2": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "min_sdk_feature_level": 2,
+      "configs": []
+    },
+    "duplicate_config": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": [
+        {
+          "name": "assistant",
+          "version_id": "first",
+          "document": { "parameters": { "marker": "first" }, "studies": [] }
+        },
+        {
+          "name": "assistant",
+          "version_id": "second",
+          "document": { "parameters": { "marker": "second" }, "studies": [] }
+        }
+      ]
+    },
+    "duplicate_pin": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": [
+        {
+          "name": "assistant",
+          "version_id": "live",
+          "document": { "parameters": { "marker": "live" }, "studies": [] },
+          "pins": [
+            {
+              "end_user_org_id": "org-a",
+              "version_id": "pin-first",
+              "document": { "parameters": { "marker": "pin-first" }, "studies": [] }
+            },
+            {
+              "end_user_org_id": "org-a",
+              "version_id": "pin-second",
+              "document": { "parameters": { "marker": "pin-second" }, "studies": [] }
+            }
+          ]
+        }
+      ]
+    },
+    "unsorted": {
+      "serial": 12,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "staging",
+      "configs": [
+        {
+          "name": "zeta",
+          "version_id": "zeta-live",
+          "document": { "parameters": { "marker": "zeta-live" }, "studies": [] },
+          "pins": [
+            {
+              "end_user_org_id": "org-b",
+              "version_id": "zeta-pin-b",
+              "document": { "parameters": { "marker": "zeta-pin-b" }, "studies": [] }
+            },
+            {
+              "end_user_org_id": "org-a",
+              "version_id": "zeta-pin-a",
+              "document": { "parameters": { "marker": "zeta-pin-a" }, "studies": [] }
+            }
+          ]
+        },
+        {
+          "name": "alpha",
+          "version_id": "alpha-live",
+          "document": { "parameters": { "marker": "alpha-live" }, "studies": [] }
+        },
+        {
+          "name": "Alpha",
+          "version_id": "capital-alpha-live",
+          "document": { "parameters": { "marker": "capital-alpha-live" }, "studies": [] }
+        }
+      ]
+    },
+    "resolution": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": [
+        {
+          "name": "assistant",
+          "version_id": "assistant-live",
+          "document": { "parameters": { "marker": "live" }, "studies": [] },
+          "pins": [
+            {
+              "end_user_org_id": "org-a",
+              "version_id": "assistant-pin-a",
+              "document": { "parameters": { "marker": "pin-a" }, "studies": [] }
+            },
+            {
+              "end_user_org_id": "org-b",
+              "version_id": "assistant-pin-b",
+              "document": { "parameters": { "marker": "pin-b" }, "studies": [] }
+            }
+          ]
+        },
+        {
+          "name": "invalid-live",
+          "version_id": "invalid-live-live",
+          "document_text": "not json",
+          "pins": [
+            {
+              "end_user_org_id": "org-a",
+              "version_id": "invalid-live-pin-a",
+              "document": { "parameters": { "marker": "valid-pin" }, "studies": [] }
+            }
+          ]
+        },
+        {
+          "name": "invalid-pin",
+          "version_id": "invalid-pin-live",
+          "document": { "parameters": { "marker": "valid-live" }, "studies": [] },
+          "pins": [
+            {
+              "end_user_org_id": "org-a",
+              "version_id": "invalid-pin-pin-a",
+              "document_text": "not json"
+            }
+          ]
+        },
+        {
+          "name": "pinned-to-live",
+          "version_id": "same-version",
+          "document": { "parameters": { "marker": "same" }, "studies": [] },
+          "pins": [
+            {
+              "end_user_org_id": "org-a",
+              "version_id": "same-version",
+              "document": { "parameters": { "marker": "same" }, "studies": [] }
+            }
+          ]
+        },
+        {
+          "name": "registry-example",
+          "version_id": "registry-example-live",
+          "document": {
+            "parameters": { "model.primary": "gpt-5", "prompt.system": "You are…" },
+            "studies": [
+              {
+                "name": "planner-model",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "c41f",
+                "fallback": { "chain": ["end_user", "session"] },
+                "arms": [
+                  { "name": "control", "slots": [0, 5000], "parameters": {} },
+                  {
+                    "name": "treatment",
+                    "slots": [5000, 10000],
+                    "parameters": { "model.primary": "o5" }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "big-numbers",
+          "version_id": "big-numbers-live",
+          "document_text": "{\"parameters\": {\"big\": 123456789012345678901234567890, \"fine\": 0.1000000000000000000001, \"small\": 1}, \"studies\": []}"
+        }
+      ]
+    }
+  },
+  "snapshot_cases": [
+    {
+      "name": "a snapshot keeps the bundle identity",
+      "bundle": "identity",
+      "expect": {
+        "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+        "environment": "prod",
+        "serial": 7
+      }
+    },
+    {
+      "name": "an empty payload is a snapshot with the default identity",
+      "payload_hex": "",
+      "expect": { "workspace_id": "", "environment": "", "serial": 0 }
+    },
+    {
+      "name": "bytes that are not a payload are undecodable",
+      "payload_hex": "ffff",
+      "expect": { "error": "undecodable" }
+    },
+    {
+      "name": "feature level 1 is accepted",
+      "bundle": "feature_level_1",
+      "expect": {
+        "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+        "environment": "prod",
+        "serial": 7
+      }
+    },
+    {
+      "name": "feature level 2 is refused",
+      "bundle": "feature_level_2",
+      "expect": { "error": "feature_level_too_high" }
+    },
+    {
+      "name": "a repeated config name is refused",
+      "bundle": "duplicate_config",
+      "expect": { "error": "duplicate_config" }
+    },
+    {
+      "name": "a repeated pin org id within one config is refused",
+      "bundle": "duplicate_pin",
+      "expect": { "error": "duplicate_pin" }
+    },
+    {
+      "name": "unsorted configs and pins are accepted",
+      "bundle": "unsorted",
+      "expect": {
+        "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+        "environment": "staging",
+        "serial": 12
+      }
+    }
+  ],
+  "resolve_cases": [
+    {
+      "name": "an unknown config is not in the bundle",
+      "bundle": "resolution",
+      "config": "missing",
+      "expect": { "outcome": "not_in_bundle" }
+    },
+    {
+      "name": "a config name with the wrong case is not in the bundle",
+      "bundle": "resolution",
+      "config": "Assistant",
+      "expect": { "outcome": "not_in_bundle" }
+    },
+    {
+      "name": "a request without an org id is served the live version",
+      "bundle": "resolution",
+      "config": "assistant",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "assistant-live",
+        "is_pinned": false,
+        "parameters": { "marker": "live" }
+      }
+    },
+    {
+      "name": "an empty org id counts as missing and is served the live version",
+      "bundle": "resolution",
+      "config": "assistant",
+      "end_user_org_id": "",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "assistant-live",
+        "is_pinned": false,
+        "parameters": { "marker": "live" }
+      }
+    },
+    {
+      "name": "a pinned org is served its pinned version",
+      "bundle": "resolution",
+      "config": "assistant",
+      "end_user_org_id": "org-a",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "assistant-pin-a",
+        "is_pinned": true,
+        "parameters": { "marker": "pin-a" }
+      }
+    },
+    {
+      "name": "the second pin of a config is served to its org",
+      "bundle": "resolution",
+      "config": "assistant",
+      "end_user_org_id": "org-b",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "assistant-pin-b",
+        "is_pinned": true,
+        "parameters": { "marker": "pin-b" }
+      }
+    },
+    {
+      "name": "an org without a pin is served the live version",
+      "bundle": "resolution",
+      "config": "assistant",
+      "end_user_org_id": "org-c",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "assistant-live",
+        "is_pinned": false,
+        "parameters": { "marker": "live" }
+      }
+    },
+    {
+      "name": "the org id is case-sensitive",
+      "bundle": "resolution",
+      "config": "assistant",
+      "end_user_org_id": "ORG-A",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "assistant-live",
+        "is_pinned": false,
+        "parameters": { "marker": "live" }
+      }
+    },
+    {
+      "name": "a pin that names the live version is still reported as pinned",
+      "bundle": "resolution",
+      "config": "pinned-to-live",
+      "end_user_org_id": "org-a",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "same-version",
+        "is_pinned": true,
+        "parameters": { "marker": "same" }
+      }
+    },
+    {
+      "name": "an invalid live document is refused for a request without a pin",
+      "bundle": "resolution",
+      "config": "invalid-live",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "invalid-live-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "an invalid live document is refused for an empty org id",
+      "bundle": "resolution",
+      "config": "invalid-live",
+      "end_user_org_id": "",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "invalid-live-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a valid pin is served although the live document is invalid",
+      "bundle": "resolution",
+      "config": "invalid-live",
+      "end_user_org_id": "org-a",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "invalid-live-pin-a",
+        "is_pinned": true,
+        "parameters": { "marker": "valid-pin" }
+      }
+    },
+    {
+      "name": "an invalid pin is refused for its org",
+      "bundle": "resolution",
+      "config": "invalid-pin",
+      "end_user_org_id": "org-a",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "invalid-pin-pin-a",
+        "is_pinned": true
+      }
+    },
+    {
+      "name": "the live document is served although a pin is invalid",
+      "bundle": "resolution",
+      "config": "invalid-pin",
+      "end_user_org_id": "org-b",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "invalid-pin-live",
+        "is_pinned": false,
+        "parameters": { "marker": "valid-live" }
+      }
+    },
+    {
+      "name": "the live document is served to a request without an org id although a pin is invalid",
+      "bundle": "resolution",
+      "config": "invalid-pin",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "invalid-pin-live",
+        "is_pinned": false,
+        "parameters": { "marker": "valid-live" }
+      }
+    },
+    {
+      "name": "the last of unsorted configs resolves",
+      "bundle": "unsorted",
+      "config": "Alpha",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "capital-alpha-live",
+        "is_pinned": false,
+        "parameters": { "marker": "capital-alpha-live" }
+      }
+    },
+    {
+      "name": "the middle of unsorted configs resolves",
+      "bundle": "unsorted",
+      "config": "alpha",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "alpha-live",
+        "is_pinned": false,
+        "parameters": { "marker": "alpha-live" }
+      }
+    },
+    {
+      "name": "the first of unsorted configs resolves live",
+      "bundle": "unsorted",
+      "config": "zeta",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "zeta-live",
+        "is_pinned": false,
+        "parameters": { "marker": "zeta-live" }
+      }
+    },
+    {
+      "name": "unsorted pins resolve to their orgs",
+      "bundle": "unsorted",
+      "config": "zeta",
+      "end_user_org_id": "org-a",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "zeta-pin-a",
+        "is_pinned": true,
+        "parameters": { "marker": "zeta-pin-a" }
+      }
+    },
+    {
+      "name": "the registry spec example document resolves with its parameters",
+      "bundle": "resolution",
+      "config": "registry-example",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "registry-example-live",
+        "is_pinned": false,
+        "parameters": { "model.primary": "gpt-5", "prompt.system": "You are…" }
+      }
+    },
+    {
+      "name": "parameters that a double cannot hold keep their exact text",
+      "bundle": "resolution",
+      "config": "big-numbers",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "big-numbers-live",
+        "is_pinned": false,
+        "parameters": {
+          "big": 123456789012345678901234567890,
+          "fine": 0.1000000000000000000001,
+          "small": 1
+        },
+        "parameter_text": {
+          "big": "123456789012345678901234567890",
+          "fine": "0.1000000000000000000001"
+        }
+      }
+    }
+  ]
+}

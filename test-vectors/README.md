@@ -1,0 +1,94 @@
+# Test vectors
+
+The vectors here are the contract every TripleCloud SDK port runs. They are plain JSON, so a port
+in any language reads them the same way. Changing an expected value changes the contract: do it
+in this repository first, then in every port.
+
+| File | What it pins |
+| --- | --- |
+| `resolve.json` | Reading a bundle payload into a snapshot, and resolving a config (live or pinned) from it. |
+
+Later stories add files beside `resolve.json`; each file states its own format here.
+
+## How a port runs a file
+
+1. Read the file as JSON.
+2. For each case, build the payload bytes (below), hand them to the port's snapshot reader, and
+   compare the result with the case's `expect`.
+3. Check every case and collect the failures with each case's `name`; fail once at the end. One
+   bad case must not hide the others.
+4. An unknown `bundle` id, a case that sets both or neither of two exclusive fields, or an
+   unknown field is a failure of the runner, reported like any other.
+
+The Rust runner is `crates/triplecloud-evaluator/tests/vectors.rs`.
+
+## `resolve.json`
+
+Top-level keys: `bundles`, `snapshot_cases`, `resolve_cases`.
+
+### Bundles
+
+`bundles` maps a bundle id to the bundle a runner encodes as a `BundlePayload`
+(`proto/triplecloud/agent_config/v1/bundle.proto`). The id is only a name for cases to refer to.
+
+| Field | Meaning |
+| --- | --- |
+| `serial`, `workspace_id`, `environment` | The payload fields of the same name. |
+| `min_sdk_feature_level` | Optional; absent means 0. |
+| `configs` | The configs, encoded in the order listed. |
+
+A config has `name`, `version_id`, a document, and optional `pins`. A pin has `end_user_org_id`,
+`version_id` and a document. Version ids are opaque strings here; a vector does not hash anything.
+
+Exactly one of these gives a document's bytes:
+
+- `document`: a JSON value, serialized to bytes by the runner.
+- `document_text`: a string used as the bytes verbatim. Use it for text that is not valid JSON,
+  and for numbers a double cannot hold, because serializing a parsed value would round them.
+
+`configs` and `pins` are encoded in the order listed, so a vector can send them unsorted, or
+repeat a name or an org id, as the wire format allows.
+
+### Snapshot cases
+
+Each case has `name`, `expect`, and exactly one source of bytes:
+
+- `bundle`: the id of a bundle.
+- `payload_hex`: the bytes as hexadecimal text, for payloads that no bundle can describe. The
+  empty string is the empty payload.
+
+`expect` is one of:
+
+- The identity of the snapshot: `workspace_id`, `environment` and `serial`.
+- `{ "error": kind }`, where kind is one of `undecodable`, `feature_level_too_high`,
+  `duplicate_config`, `duplicate_pin`. A refused payload yields no snapshot.
+
+The SDK implements feature level 1: a bundle with `min_sdk_feature_level` above 1 is refused.
+
+### Resolve cases
+
+Each case builds the snapshot of its `bundle` (which must be accepted) and resolves `config` for
+`end_user_org_id`. Names and org ids match byte for byte, case-sensitive.
+
+`end_user_org_id` is optional. Absent means the request has no org id. Present as `""` means the
+empty string, which counts as no org id too: both are served the live version. A vector keeps the
+two forms apart so a port proves it treats them alike.
+
+`expect.outcome` is one of:
+
+| Outcome | Meaning | Other fields |
+| --- | --- | --- |
+| `resolved` | The document served parses. | `version_id`, `is_pinned`, `parameters`, optional `parameter_text` |
+| `invalid_document` | The document served is refused by the registry's shape rules. | `version_id`, `is_pinned` |
+| `not_in_bundle` | The bundle does not list the config. | none |
+
+`version_id` is the version served and `is_pinned` says whether the request's org was pinned to
+it. Only the request that would be served an invalid document sees `invalid_document`; a valid
+pin is served although the live document is invalid, and the reverse.
+
+`parameters` is the full parameter map of the served document: a port compares the key set as well
+as the values, after parsing each value as JSON.
+
+`parameter_text` is optional and maps a parameter name to the exact JSON text of its served value.
+A port checks it besides `parameters`. It is there for numbers a double cannot hold, which a
+port's JSON parser may round: a port must keep the text of such a value and compare it as text.
