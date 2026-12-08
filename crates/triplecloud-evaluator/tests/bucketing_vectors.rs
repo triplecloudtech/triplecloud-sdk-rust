@@ -1,4 +1,5 @@
-//! Runs the language-neutral vectors of `test-vectors/hash.json` against this crate.
+//! Runs the language-neutral vectors of `test-vectors/{hash,uniformity,anti_shuffle}.json` against
+//! this crate.
 //!
 //! The format is described in `test-vectors/README.md`. Every case is checked and every failure
 //! is collected, so one bad case does not hide the others.
@@ -240,4 +241,194 @@ fn hash_unit_cases_match_the_vectors() {
     }
 
     fail_with("unit cases", vectors.unit_cases.len(), &failures);
+}
+
+const INDEX_PLACEHOLDER: &str = "{index}";
+
+fn render_id(id_template: &str, index: u32) -> Result<String, String> {
+    if id_template.matches(INDEX_PLACEHOLDER).count() != 1 {
+        return Err(format!(
+            "id_template {id_template:?} must contain {INDEX_PLACEHOLDER} exactly once"
+        ));
+    }
+    Ok(id_template.replace(INDEX_PLACEHOLDER, &index.to_string()))
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UniformityFile {
+    salt: String,
+    workspace_id: String,
+    id_count: u32,
+    slot_count: u32,
+    statistic: String,
+    chi_square_critical_value: String,
+    max_chi_square: f64,
+    units: Vec<UniformityUnit>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UniformityUnit {
+    unit: StudyUnit,
+    id_template: String,
+    sum_squared_deviation: u64,
+}
+
+/// The exact sum of squared deviations of the per-slot counts from the expected count.
+fn sum_squared_deviation(vectors: &UniformityFile, unit: &UniformityUnit) -> Result<u64, String> {
+    let mut observed = vec![0_u64; SLOT_COUNT as usize];
+    for index in 0..vectors.id_count {
+        let id = render_id(&unit.id_template, index)?;
+        let slot = compute_slot(&vectors.salt, &vectors.workspace_id, unit.unit, &id);
+        observed[slot as usize] += 1;
+    }
+    let expected = u64::from(vectors.id_count / vectors.slot_count);
+    Ok(observed
+        .iter()
+        .map(|&count| count.abs_diff(expected).pow(2))
+        .sum())
+}
+
+fn check_uniformity_unit(vectors: &UniformityFile, unit: &UniformityUnit) -> Result<(), String> {
+    let sum = sum_squared_deviation(vectors, unit)?;
+    if sum != unit.sum_squared_deviation {
+        return Err(format!(
+            "expected sum_squared_deviation {}, got {sum}",
+            unit.sum_squared_deviation
+        ));
+    }
+    let expected = f64::from(vectors.id_count) / f64::from(vectors.slot_count);
+    #[allow(clippy::cast_precision_loss, reason = "the sum is far below 2^53")]
+    let chi_square = sum as f64 / expected;
+    if chi_square > vectors.max_chi_square {
+        return Err(format!(
+            "chi-square {chi_square} is above the maximum {}",
+            vectors.max_chi_square
+        ));
+    }
+    Ok(())
+}
+
+#[test]
+fn uniformity_matches_the_vectors() {
+    let vectors = load_vector_file::<UniformityFile>("uniformity.json");
+    let mut failures = Vec::new();
+    assert_eq!(
+        vectors.slot_count, SLOT_COUNT,
+        "slot_count is the contract's"
+    );
+    assert_eq!(
+        vectors.id_count % vectors.slot_count,
+        0,
+        "id_count is a multiple of slot_count"
+    );
+    assert!(!vectors.statistic.is_empty(), "no statistic stated");
+    assert!(
+        !vectors.chi_square_critical_value.is_empty(),
+        "no critical value method stated"
+    );
+    assert_eq!(vectors.units.len(), 5, "every unit type has an entry");
+
+    for unit in &vectors.units {
+        if let Err(reason) = check_uniformity_unit(&vectors, unit) {
+            failures.push(format!("{}: {reason}", unit.unit.as_str()));
+        }
+    }
+
+    fail_with("uniformity units", vectors.units.len(), &failures);
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AntiShuffleFile {
+    salt: String,
+    workspace_id: String,
+    unit: StudyUnit,
+    id_template: String,
+    id_count: u32,
+    treatment_start: u32,
+    control_start: u32,
+    steps: Vec<AntiShuffleStep>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AntiShuffleStep {
+    width: u32,
+    treatment_count: u32,
+    control_count: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Arm {
+    Treatment,
+    Control,
+}
+
+impl AntiShuffleFile {
+    fn arm_of(&self, slot: u32, width: u32) -> Option<Arm> {
+        let in_arm = |start: u32| (start..start + width).contains(&slot);
+        if in_arm(self.treatment_start) {
+            Some(Arm::Treatment)
+        } else if in_arm(self.control_start) {
+            Some(Arm::Control)
+        } else {
+            None
+        }
+    }
+}
+
+#[test]
+fn anti_shuffle_matches_the_vectors() {
+    let vectors = load_vector_file::<AntiShuffleFile>("anti_shuffle.json");
+    assert!(
+        vectors
+            .steps
+            .windows(2)
+            .all(|pair| pair[0].width < pair[1].width),
+        "steps ramp up: widths strictly increase"
+    );
+    assert!(
+        vectors.steps.iter().all(|step| {
+            vectors.treatment_start + step.width <= vectors.control_start
+                && vectors.control_start + step.width <= SLOT_COUNT
+        }),
+        "the arms never overlap and stay inside the slots"
+    );
+    assert!(vectors.steps.len() >= 3, "a ramp has at least three steps");
+    let mut counts = vec![(0_u32, 0_u32); vectors.steps.len()];
+    let mut failures = Vec::new();
+
+    for index in 0..vectors.id_count {
+        let id = render_id(&vectors.id_template, index).unwrap();
+        let slot = compute_slot(&vectors.salt, &vectors.workspace_id, vectors.unit, &id);
+        let mut earlier: Option<Arm> = None;
+        for (step, count) in vectors.steps.iter().zip(&mut counts) {
+            let arm = vectors.arm_of(slot, step.width);
+            match arm {
+                Some(Arm::Treatment) => count.0 += 1,
+                Some(Arm::Control) => count.1 += 1,
+                None => {}
+            }
+            if earlier.is_some() && arm != earlier {
+                failures.push(format!(
+                    "{id}: was in {earlier:?} before width {} and is in {arm:?} after",
+                    step.width
+                ));
+            }
+            earlier = arm;
+        }
+    }
+
+    for (step, &(treatment, control)) in vectors.steps.iter().zip(&counts) {
+        if (treatment, control) != (step.treatment_count, step.control_count) {
+            failures.push(format!(
+                "width {}: expected counts ({}, {}), got ({treatment}, {control})",
+                step.width, step.treatment_count, step.control_count
+            ));
+        }
+    }
+
+    fail_with("anti-shuffle checks", vectors.steps.len(), &failures);
 }

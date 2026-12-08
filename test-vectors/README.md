@@ -8,6 +8,8 @@ in this repository first, then in every port.
 | --- | --- |
 | `resolve.json` | Reading a bundle payload into a snapshot, and resolving a config (live or pinned) from it. |
 | `hash.json` | The unit a study hashes for a request context, and the slot a unit lands in. |
+| `uniformity.json` | Generated ids of every unit type spread evenly over the slots. |
+| `anti_shuffle.json` | Ramping an arm's slot range keeps every unit already in an arm in it. |
 
 Later stories add files beside `resolve.json`; each file states its own format here.
 
@@ -142,3 +144,36 @@ The id of a unit is the context field of the same name (`end_user` takes `end_us
 except `llm_request`: the trace id, `/`, and the decimal call sequence, missing if either part is.
 Ids are used exactly as given. `exclude` tries only `unit`; a chain tries its units in the order
 listed and takes the first the context has, which may be a later one than `unit`.
+
+## `uniformity.json`
+
+Keys: `salt`, `workspace_id`, `id_count`, `slot_count`, `statistic`, `chi_square_critical_value`,
+`max_chi_square`, `units`.
+
+For each entry of `units` (all five unit types, in `unit`), a port generates `id_count` ids by
+replacing `{index}` in `id_template` with the decimal index `0` to `id_count - 1`, computes the slot
+of each with the file's `salt` and `workspace_id` and that `unit`, and counts the ids per slot.
+`expected` is `id_count / slot_count`. The `llm_request` template is a whole unit id (trace id,
+`/`, call sequence), used as given.
+
+The statistic is the chi-square `sum((observed - expected)^2 / expected)` over all slots. A port
+passes when, for every unit:
+
+- `sum((observed - expected)^2)` equals `sum_squared_deviation` exactly. It is an integer, so any
+  language reproduces it; it pins the distribution, not just its quality.
+- That sum divided by `expected` is at most `max_chi_square`, the critical value at p = 0.001 for
+  `slot_count - 1` degrees of freedom. `chi_square_critical_value` states how it was computed.
+
+## `anti_shuffle.json`
+
+Keys: `salt`, `workspace_id`, `unit`, `id_template`, `id_count`, `treatment_start`,
+`control_start`, `steps`.
+
+Ids are generated as in `uniformity.json`, from `id_template`. A step has a `width` and the two
+arms are the slot ranges `[treatment_start, treatment_start + width)` (treatment) and
+`[control_start, control_start + width)` (control); the steps ramp the width up. A port passes when,
+for every step:
+
+- the number of ids in treatment equals `treatment_count` and in control `control_count`;
+- every id that was in an arm at the previous step is in the same arm at this step: a unit never
+  moves between arms and never leaves one when an arm grows, it only joins from unassigned slots.
