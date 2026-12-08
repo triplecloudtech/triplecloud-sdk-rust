@@ -1959,6 +1959,189 @@
       }
     },
     {
+      "name": "a ticket arm gone in an earlier study of the layer leaves a later held arm layer_taken",
+      "bundle": "new-study",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-2",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAOcGxhbm5lci1wcm9tcHQAAAAIZW5kX3VzZXIBAAAABGdvbmU1H9v34QzNxnCEpP_gwbrCrKnd-fzg3EQejcyVwndizg",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v4",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-prompt",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": null,
+                "reason": "arm_gone"
+              },
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": null,
+                "arm": null,
+                "reason": "layer_taken"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "assigned"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAMAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAOcGxhbm5lci1wcm9tcHQAAAAIZW5kX3VzZXIBAAAABGdvbmUAAAAJYXNzaXN0YW50AAAABHRvbmUAAAAHc2Vzc2lvbgEAAAAFc2hvcnSVLL7yFBO99hLtf6kPFxo40D3ITXO6w-JrWAadNa0yyw",
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "a later study the ticket holds without an arm is layer_taken in a taken layer",
+      "bundle": "new-study",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-2",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIAAAAACWFzc2lzdGFudAAAAA5wbGFubmVyLXByb21wdAAAAAhlbmRfdXNlcgEAAAAFdGVyc2VJIbsG-A7XWImAW5H6QnKaslhuGWQpQT2eU2HkatOuZw",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v4",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "terse",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-prompt",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "terse",
+                "reason": "from_ticket"
+              },
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": null,
+                "arm": null,
+                "reason": "layer_taken"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "assigned"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAMAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIAAAAACWFzc2lzdGFudAAAAA5wbGFubmVyLXByb21wdAAAAAhlbmRfdXNlcgEAAAAFdGVyc2UAAAAJYXNzaXN0YW50AAAABHRvbmUAAAAHc2Vzc2lvbgEAAAAFc2hvcnR8FuqkRxcSTsv1WrArcAGJuSAPdvIhQVD3_cE1TmVm3w",
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "a study recorded layer_taken before its layer's holder is from_ticket on the next turn",
+      "bundle": "new-study",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-2",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket_from": "a new study in a layer the ticket holds is layer_taken",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v4",
+            "is_pinned": false,
+            "overrides": {
+              "model": "o5",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-prompt",
+                "layer": "planner",
+                "unit": null,
+                "arm": null,
+                "reason": "from_ticket"
+              },
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "treatment",
+                "reason": "from_ticket"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "from_ticket"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAMAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAOcGxhbm5lci1wcm9tcHQAAAAAAAAAAAlhc3Npc3RhbnQAAAAEdG9uZQAAAAdzZXNzaW9uAQAAAAVzaG9ydAp6diAWWfZpL4psaUntNa5FQ7Ej5tlo_9IuIOD9_Pgk",
+        "is_ticket_rejected": false
+      }
+    },
+    {
       "name": "an anonymous first turn records the end-user study without a unit",
       "bundle": "start",
       "configs": [

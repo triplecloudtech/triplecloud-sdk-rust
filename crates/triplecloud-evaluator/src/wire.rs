@@ -12,11 +12,7 @@ pub use generated::{BundlePayload, ConfigOverrides, PinnedOverrides, SignedBundl
 
 /// The text of the `.proto` file the wire types are generated from, byte for byte, so that a
 /// consumer holding its own copy can check that both have the same bytes.
-// The same path `build.rs` compiles.
-pub const BUNDLE_PROTO: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../../proto/triplecloud/agent_config/v1/bundle.proto"
-));
+pub const BUNDLE_PROTO: &str = include_str!(env!("BUNDLE_PROTO_PATH"));
 
 #[cfg(test)]
 mod tests {

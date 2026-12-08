@@ -305,23 +305,24 @@ hash. The empty string is a ticket like any other and is rejected. A ticket with
 has no `session_id` is rejected, and none is issued.
 
 **Evaluating with a ticket.** Each config answer takes its studies in document order, reading the
-ticket the call was given. A study holds its layer when it is `assigned`, or `from_ticket` with an
-arm.
+ticket the call was given. A study takes its layer when it is `assigned`, `from_ticket` with an
+arm, or `arm_gone`: a ticket entry holding an arm takes its layer whether the study still has that
+arm or not.
 
-1. A frozen study the ticket lists, by config name and study name, keeps the recorded unit:
+1. A study whose layer an earlier study of this answer took is `layer_taken`, before anything
+   else, with unit and arm `null`. A ticket entry it has stays as it was.
+2. Otherwise a frozen study the ticket lists, by config name and study name, keeps the recorded
+   unit, and its entry stays as it was:
    - with no arm recorded, it is `from_ticket` with arm `null`;
-   - with an arm recorded, when an earlier study of this answer holds the layer, it is
-     `layer_taken` with unit and arm `null` (only a ticket holding arms in two studies of one
-     layer leads here);
    - with an arm the study still has, it is `from_ticket` with that arm, whose current
      `parameters` are laid over the document's like an assigned arm's;
    - with an arm the study no longer has, it is `arm_gone` with arm `null` and adds nothing.
+3. Otherwise a study is `layer_taken` when the ticket holds an arm in another study of the same
+   layer of this document, whether the document still has that arm or not, even when that study
+   comes later in the document. Otherwise it is evaluated as an evaluate case evaluates it.
 
-   The entry stays as it was.
-2. Any other study is `layer_taken`, before anything else, when an earlier study of this answer
-   holds the layer, or when the ticket holds an arm in another study of the same layer of this
-   document, whether the document still has that arm or not. Otherwise it is evaluated as an
-   evaluate case evaluates it.
+So a study recorded `layer_taken` because the study holding its layer comes later in the document
+is `from_ticket`, with unit and arm `null`, on the next turn.
 
 **Issuing**, only when the context has a `session_id`: the ticket issued holds every entry of the
 accepted ticket, configs not evaluated in this call, invalid or not in the bundle included, plus

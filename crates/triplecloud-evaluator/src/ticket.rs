@@ -345,7 +345,9 @@ impl SessionTicket {
     }
 }
 
-/// Reads a verified payload, refusing anything [`SessionTicket::to_payload`] would not write.
+/// Reads a verified payload, refusing every break of the format: a version other than
+/// [`TICKET_FORMAT_VERSION`], a field cut short, text that is not UTF-8, an unknown unit, an arm
+/// flag other than 0 or 1, entries not strictly sorted, and bytes after the last entry.
 struct PayloadReader<'a> {
     remaining: &'a [u8],
 }

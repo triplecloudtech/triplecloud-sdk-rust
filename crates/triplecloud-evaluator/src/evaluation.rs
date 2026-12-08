@@ -66,7 +66,7 @@ struct TicketIssuer<'k> {
 impl<'k> TicketExchange<'k> {
     /// Verifies the ticket of `input` and binds it to the snapshot's workspace and environment and
     /// to `session_id`.
-    pub(crate) fn open(
+    pub(crate) fn from_input(
         input: Option<TicketInput<'k>>,
         snapshot: &Snapshot,
         session_id: Option<&str>,
@@ -128,7 +128,8 @@ impl<'k> TicketExchange<'k> {
                 .accepted
                 .as_ref()
                 .is_some_and(|ticket| ticket.entry(decision.name(), study.study()).is_some());
-            if study.study.unit().is_frozen_for_session() && !is_held {
+            let is_recorded = issuer.added.entry(decision.name(), study.study()).is_some();
+            if study.study.unit().is_frozen_for_session() && !is_held && !is_recorded {
                 let entry = TicketEntry::new(study.unit, study.arm().map(str::to_owned));
                 issuer.added.record(decision.name(), study.study(), entry);
             }
@@ -246,7 +247,7 @@ impl<'s> EvaluatedConfig<'s> {
             .collect();
         let mut layers = TakenLayers {
             held_by_ticket,
-            assigned: BTreeSet::new(),
+            taken: BTreeSet::new(),
         };
         let studies = document
             .studies()
@@ -255,8 +256,10 @@ impl<'s> EvaluatedConfig<'s> {
                 let ticket_entry = Self::find_ticket_entry(ticket, config_name, study);
                 let decision =
                     StudyDecision::from_study(study, workspace_id, context, &layers, ticket_entry);
+                if decision.takes_layer() {
+                    layers.taken.insert(study.layer());
+                }
                 if let Some(arm) = decision.arm {
-                    layers.assigned.insert(study.layer());
                     overrides.extend(
                         arm.parameters()
                             .iter()
@@ -313,8 +316,8 @@ impl<'s> EvaluatedConfig<'s> {
 struct TakenLayers<'s> {
     /// Layers where the session ticket holds an arm in a study of the document.
     held_by_ticket: BTreeSet<&'s str>,
-    /// Layers where an earlier study of this answer holds an arm.
-    assigned: BTreeSet<&'s str>,
+    /// Layers an earlier study of this answer took: see [`StudyDecision::takes_layer`].
+    taken: BTreeSet<&'s str>,
 }
 
 /// How one study of a config treated the request.
@@ -327,9 +330,9 @@ pub struct StudyDecision<'s> {
 }
 
 impl<'s> StudyDecision<'s> {
-    /// Evaluates `study` for the request: from `ticket_entry` when the session ticket holds the
-    /// study, otherwise by hash unless `layers` says the layer is taken. `layers.assigned` holds
-    /// the layers given an arm earlier in this config answer.
+    /// Evaluates `study` for the request: `layer_taken` when an earlier study of this config
+    /// answer took the layer, else from `ticket_entry` when the session ticket holds the study,
+    /// else by hash unless the ticket holds an arm in another study of the layer.
     fn from_study(
         study: &'s Study,
         workspace_id: &str,
@@ -337,17 +340,19 @@ impl<'s> StudyDecision<'s> {
         layers: &TakenLayers<'_>,
         ticket_entry: Option<&TicketEntry>,
     ) -> Self {
-        if let Some(entry) = ticket_entry {
-            return Self::from_ticket_entry(study, entry, &layers.assigned);
-        }
         let unassigned = |reason| Self {
             study,
             unit: None,
             arm: None,
             reason,
         };
-        if layers.assigned.contains(study.layer()) || layers.held_by_ticket.contains(study.layer())
-        {
+        if layers.taken.contains(study.layer()) {
+            return unassigned(AssignmentReason::LayerTaken);
+        }
+        if let Some(entry) = ticket_entry {
+            return Self::from_ticket_entry(study, entry);
+        }
+        if layers.held_by_ticket.contains(study.layer()) {
             return unassigned(AssignmentReason::LayerTaken);
         }
         let Some(selected) = context.select_unit(study) else {
@@ -367,13 +372,8 @@ impl<'s> StudyDecision<'s> {
         }
     }
 
-    /// Keeps the unit and the arm `entry` holds for `study`, unless an earlier study of this config
-    /// answer holds the layer, which only a ticket holding two arms in one layer leads to.
-    fn from_ticket_entry(
-        study: &'s Study,
-        entry: &TicketEntry,
-        assigned_layers: &BTreeSet<&str>,
-    ) -> Self {
+    /// Keeps the unit and the arm `entry` holds for `study`.
+    fn from_ticket_entry(study: &'s Study, entry: &TicketEntry) -> Self {
         let Some(arm_name) = entry.arm() else {
             return Self {
                 study,
@@ -382,14 +382,6 @@ impl<'s> StudyDecision<'s> {
                 reason: AssignmentReason::FromTicket,
             };
         };
-        if assigned_layers.contains(study.layer()) {
-            return Self {
-                study,
-                unit: None,
-                arm: None,
-                reason: AssignmentReason::LayerTaken,
-            };
-        }
         let arm = study.arms().iter().find(|arm| arm.name() == arm_name);
         Self {
             study,
@@ -400,6 +392,18 @@ impl<'s> StudyDecision<'s> {
             } else {
                 AssignmentReason::ArmGone
             },
+        }
+    }
+
+    /// Whether the study takes its layer for the later studies of its config answer: it holds an
+    /// arm, or the session ticket holds an arm for it that the study no longer has.
+    const fn takes_layer(&self) -> bool {
+        match self.reason {
+            AssignmentReason::Assigned | AssignmentReason::FromTicket => self.arm.is_some(),
+            AssignmentReason::ArmGone => true,
+            AssignmentReason::NoArm
+            | AssignmentReason::UnitMissing
+            | AssignmentReason::LayerTaken => false,
         }
     }
 
@@ -441,18 +445,18 @@ pub enum AssignmentReason {
     NoArm,
     /// The request has no unit the study can use, so nothing was hashed. The layer stays free.
     UnitMissing,
-    /// An earlier study of the same layer already gave the request an arm, or the session ticket
-    /// holds an arm in another study of the layer, so this study is not evaluated: nothing is
-    /// hashed, whatever the slot would have been. The first study in document order to assign an
-    /// arm keeps the layer. A study first evaluated so is recorded in the ticket with no unit and
-    /// no arm.
+    /// An earlier study of the same layer took it (it holds an arm, or is
+    /// [`AssignmentReason::ArmGone`]), or, for a study the session ticket does not hold, the
+    /// ticket holds an arm in another study of the layer. The study is not evaluated: nothing is
+    /// hashed, whatever the slot would have been, and a ticket entry it has stays as it was. A
+    /// study first evaluated so is recorded in the ticket with no unit and no arm.
     LayerTaken,
     /// The session ticket holds the study: the request keeps the unit and the arm it recorded,
     /// with the arm's parameters as the document now states them, or no arm when it recorded none.
     /// An arm kept so takes the layer as an assigned arm does.
     FromTicket,
     /// The session ticket holds an arm the study no longer has: the study gives the request
-    /// nothing, and the ticket keeps the entry as it was.
+    /// nothing, and the ticket keeps the entry as it was. The study still takes its layer.
     ArmGone,
 }
 
@@ -1494,51 +1498,71 @@ mod tests {
     }
 
     #[test]
-    fn a_listed_study_holding_an_arm_in_a_layer_already_taken_is_layer_taken() {
-        // A ticket no evaluation issues: it holds arms in two studies of one layer.
-        let mut held = SessionTicket::new(
-            WORKSPACE_ID.to_owned(),
-            "prod".to_owned(),
-            "s1".to_owned(),
-            7,
-        );
-        held.record(
-            "c",
-            "late",
-            TicketEntry::new(Some(StudyUnit::EndUser), Some("c".to_owned())),
-        );
-        held.record(
-            "c",
-            "by-user",
-            TicketEntry::new(Some(StudyUnit::EndUser), Some("a".to_owned())),
-        );
-        let ticket = held.encode(&ticket_key());
+    fn a_later_listed_study_of_a_layer_an_earlier_ticket_entry_took_is_layer_taken() {
+        // Tickets that only a study moving between layers across bundles leads to: entries in two
+        // studies of one layer, `late` first in document order.
+        let cases = [
+            (
+                "both arms exist",
+                Some("c"),
+                Some("a"),
+                (
+                    Some(StudyUnit::EndUser),
+                    Some("c"),
+                    AssignmentReason::FromTicket,
+                ),
+                vec![("p", "3"), ("q", "0"), ("r", "0")],
+            ),
+            (
+                "the earlier arm is gone",
+                Some("gone"),
+                Some("a"),
+                (Some(StudyUnit::EndUser), None, AssignmentReason::ArmGone),
+                vec![("p", "0"), ("q", "0"), ("r", "0")],
+            ),
+            (
+                "the later entry holds no arm",
+                Some("c"),
+                None,
+                (
+                    Some(StudyUnit::EndUser),
+                    Some("c"),
+                    AssignmentReason::FromTicket,
+                ),
+                vec![("p", "3"), ("q", "0"), ("r", "0")],
+            ),
+        ];
         let snapshot = later_bundle(&[late(), by_user(&[arm_a(), arm_b()])]);
         let context = RequestContext::new()
             .with_end_user_id("u1")
             .with_session_id("s1");
+        for (case, late_arm, by_user_arm, late_row, overrides) in cases {
+            let mut held = SessionTicket::new(
+                WORKSPACE_ID.to_owned(),
+                "prod".to_owned(),
+                "s1".to_owned(),
+                7,
+            );
+            for (study, arm) in [("late", late_arm), ("by-user", by_user_arm)] {
+                let entry = TicketEntry::new(Some(StudyUnit::EndUser), arm.map(str::to_owned));
+                held.record("c", study, entry);
+            }
+            let ticket = held.encode(&ticket_key());
 
-        let decision = evaluate_with_ticket(&snapshot, &["c"], &context, Some(&ticket));
+            let decision = evaluate_with_ticket(&snapshot, &["c"], &context, Some(&ticket));
 
-        let config = evaluated(&decision);
-        assert_eq!(
-            study_rows(config),
-            vec![
-                (
-                    "late",
-                    "users",
-                    Some(StudyUnit::EndUser),
-                    Some("c"),
-                    AssignmentReason::FromTicket
-                ),
-                ("by-user", "users", None, None, AssignmentReason::LayerTaken),
-            ]
-        );
-        assert_eq!(
-            override_texts(config),
-            vec![("p", "3"), ("q", "0"), ("r", "0")]
-        );
-        assert_eq!(decision.ticket(), Some(ticket.as_str()));
+            let config = evaluated(&decision);
+            assert_eq!(
+                study_rows(config),
+                vec![
+                    ("late", "users", late_row.0, late_row.1, late_row.2),
+                    ("by-user", "users", None, None, AssignmentReason::LayerTaken),
+                ],
+                "{case}"
+            );
+            assert_eq!(override_texts(config), overrides, "{case}");
+            assert_eq!(decision.ticket(), Some(ticket.as_str()), "{case}");
+        }
     }
 
     #[test]

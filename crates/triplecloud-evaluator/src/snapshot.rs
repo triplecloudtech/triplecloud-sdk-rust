@@ -290,7 +290,7 @@ impl Snapshot {
         context: &RequestContext<'_>,
         ticket: Option<TicketInput<'_>>,
     ) -> Decision<'s> {
-        let mut exchange = TicketExchange::open(ticket, self, context.session_id());
+        let mut exchange = TicketExchange::from_input(ticket, self, context.session_id());
         let configs = config_names
             .iter()
             .map(|&name| {
