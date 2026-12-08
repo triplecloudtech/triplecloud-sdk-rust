@@ -214,11 +214,12 @@ A port evaluates each name as follows:
 
 1. Resolve the config as a [resolve case](#resolve-cases) does, with the context's
    `end_user_org_id` as the org id.
-2. In a resolved document, take every study in document order and select its unit as a unit case
-   does. With no unit, the study is `unit_missing`. Otherwise compute the slot of the study's
-   `salt`, the bundle's `workspace_id`, the unit selected and its id. No arm owning the slot is
-   `no_arm`. An arm owning it while an earlier study of the same layer in this document is already
-   `assigned` is `layer_taken`; else the study is `assigned` that arm.
+2. In a resolved document, take every study in document order. A study whose layer holds an arm
+   an earlier study of this document was `assigned` is `layer_taken`, before anything else: its
+   unit is neither selected nor hashed. Otherwise select its unit as a unit case does. With no
+   unit, the study is `unit_missing`. Otherwise compute the slot of the study's `salt`, the
+   bundle's `workspace_id`, the unit selected and its id. No arm owning the slot is `no_arm`; else
+   the study is `assigned` the arm that owns it.
 3. The overrides are the document's `parameters` with the `parameters` of every assigned arm laid
    over them. The layer rules make the order irrelevant.
 
@@ -237,10 +238,9 @@ each with all of these keys:
 | Key | Meaning |
 | --- | --- |
 | `study`, `layer` | The study's name and layer. |
-| `unit` | The unit hashed, which a chain may take from past the study's own unit; `null` for `unit_missing`. |
+| `unit` | The unit hashed, which a chain may take from past the study's own unit; `null` for `unit_missing` and `layer_taken`. |
 | `arm` | The arm the request is in; `null` unless `reason` is `assigned`. |
 | `reason` | `assigned`, `no_arm`, `unit_missing` or `layer_taken`. |
 
-`no_arm` and `unit_missing` leave the layer free for a later study. With the layer rules, every
-study of a layer hashes one unit to one slot, so `layer_taken` needs fallback chains that select
-different units for two studies of a layer.
+Only `assigned` takes a layer: `no_arm` and `unit_missing` leave it free for a later study.
+`layer_taken` does not depend on where the study's own unit would have landed.

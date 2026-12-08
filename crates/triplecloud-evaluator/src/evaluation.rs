@@ -172,26 +172,29 @@ impl<'s> StudyDecision<'s> {
         context: &RequestContext<'_>,
         taken_layers: &BTreeSet<&str>,
     ) -> Self {
+        let unassigned = |reason| Self {
+            study,
+            unit: None,
+            arm: None,
+            reason,
+        };
+        if taken_layers.contains(study.layer()) {
+            return unassigned(AssignmentReason::LayerTaken);
+        }
         let Some(selected) = context.select_unit(study) else {
-            return Self {
-                study,
-                unit: None,
-                arm: None,
-                reason: AssignmentReason::UnitMissing,
-            };
+            return unassigned(AssignmentReason::UnitMissing);
         };
         let slot = compute_slot(study.salt(), workspace_id, selected.unit(), selected.id());
-        let owner = study.arms().iter().find(|arm| arm.slots().contains(slot));
-        let (arm, reason) = match owner {
-            None => (None, AssignmentReason::NoArm),
-            Some(_) if taken_layers.contains(study.layer()) => (None, AssignmentReason::LayerTaken),
-            Some(arm) => (Some(arm), AssignmentReason::Assigned),
-        };
+        let arm = study.arms().iter().find(|arm| arm.slots().contains(slot));
         Self {
             study,
             unit: Some(selected.unit()),
             arm,
-            reason,
+            reason: if arm.is_some() {
+                AssignmentReason::Assigned
+            } else {
+                AssignmentReason::NoArm
+            },
         }
     }
 
@@ -205,8 +208,8 @@ impl<'s> StudyDecision<'s> {
         self.study.layer()
     }
 
-    /// The unit hashed: the study's own, or a later unit of its fallback chain. `None` when the
-    /// request has no unit the study can use.
+    /// The unit hashed: the study's own, or a later unit of its fallback chain. `None` when
+    /// nothing was hashed: the request has no unit the study can use, or the layer was taken.
     pub const fn unit(&self) -> Option<StudyUnit> {
         self.unit
     }
@@ -230,11 +233,11 @@ pub enum AssignmentReason {
     Assigned,
     /// The unit's slot lies in no arm. The layer stays free for a later study.
     NoArm,
-    /// The request has no unit the study can use, so nothing was hashed.
+    /// The request has no unit the study can use, so nothing was hashed. The layer stays free.
     UnitMissing,
-    /// The unit's slot lies in an arm, but an earlier study of the same layer already assigned the
-    /// request an arm. Only a fallback chain can make two studies of a layer hash different units
-    /// and get here; the first study in document order keeps the layer.
+    /// An earlier study of the same layer already assigned the request an arm, so this study is
+    /// not evaluated: nothing is hashed, whatever the slot would have been. The first study in
+    /// document order to assign an arm keeps the layer.
     LayerTaken,
 }
 
@@ -590,16 +593,39 @@ mod tests {
                     Some("a"),
                     AssignmentReason::Assigned
                 ),
-                (
-                    "second",
-                    "l",
-                    Some(StudyUnit::Trace),
-                    None,
-                    AssignmentReason::LayerTaken
-                ),
+                ("second", "l", None, None, AssignmentReason::LayerTaken),
             ]
         );
         assert_eq!(override_texts(config), vec![("p", "1")]);
+    }
+
+    #[test]
+    fn a_taken_layer_is_layer_taken_whatever_the_study_would_hash() {
+        let snapshot = layer_with_diverging_chains();
+        let cases = [
+            // `second` has no unit: its chain offers neither a session nor a trace.
+            RequestContext::new().with_end_user_id("u1"),
+            // Both studies hash s1 (slot 1742), which only `first`'s arm owns.
+            RequestContext::new().with_session_id("s1"),
+        ];
+        for context in cases {
+            let decision = evaluate_one(&snapshot, "c", &context);
+
+            let config = evaluated(&decision);
+            let rows = study_rows(config);
+            assert_eq!(rows.len(), 2);
+            assert_eq!(
+                (rows[0].3, rows[0].4),
+                (Some("a"), AssignmentReason::Assigned),
+                "{context:?}"
+            );
+            assert_eq!(
+                rows[1],
+                ("second", "l", None, None, AssignmentReason::LayerTaken),
+                "{context:?}"
+            );
+            assert_eq!(override_texts(config), vec![("p", "1")], "{context:?}");
+        }
     }
 
     #[test]

@@ -792,7 +792,7 @@
       ]
     },
     {
-      "name": "studies of one layer hashing one session: one arm at most",
+      "name": "studies of one layer hashing one session: the first arm takes the layer",
       "bundle": "studies",
       "configs": [
         "layered"
@@ -820,9 +820,9 @@
             {
               "study": "second",
               "layer": "shared",
-              "unit": "session",
+              "unit": null,
               "arm": null,
-              "reason": "no_arm"
+              "reason": "layer_taken"
             }
           ]
         }
@@ -896,7 +896,44 @@
             {
               "study": "second",
               "layer": "shared",
-              "unit": "trace",
+              "unit": null,
+              "arm": null,
+              "reason": "layer_taken"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a taken layer is layer_taken even for a study without a unit",
+      "bundle": "studies",
+      "configs": [
+        "layered"
+      ],
+      "context": {
+        "end_user_id": "user-1"
+      },
+      "expect": [
+        {
+          "name": "layered",
+          "outcome": "evaluated",
+          "version_id": "layered-live",
+          "is_pinned": false,
+          "overrides": {
+            "p": 1
+          },
+          "studies": [
+            {
+              "study": "first",
+              "layer": "shared",
+              "unit": "end_user",
+              "arm": "a",
+              "reason": "assigned"
+            },
+            {
+              "study": "second",
+              "layer": "shared",
+              "unit": null,
               "arm": null,
               "reason": "layer_taken"
             }
