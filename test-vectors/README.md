@@ -87,8 +87,8 @@ it. Only the request that would be served an invalid document sees `invalid_docu
 pin is served although the live document is invalid, and the reverse.
 
 `parameters` is the full parameter map of the served document: a port compares the key set as well
-as the values, after parsing each value as JSON. Numbers compare by numeric value, so `1` equals
-`1.0`; how a number is written is checked only through `parameter_text`.
+as the values, after parsing each value as JSON. Numbers compare as IEEE-754 doubles, so `1` equals
+`1.0`; exact equality, integers beyond 2^53 included, is checked only through `parameter_text`.
 
 `parameter_text` is optional and maps a parameter name to the exact JSON text of its served value.
 A port checks it besides `parameters`. It is there for numbers a double cannot hold, which a

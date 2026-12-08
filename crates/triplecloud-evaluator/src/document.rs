@@ -1,8 +1,7 @@
 //! The config document of the registry: parameters and studies, read from canonical JSON.
 //!
-//! Only the shape of one document is checked here. The rules across studies and across arms
-//! (overlapping slots, the studies of a layer sharing a unit and a salt) are checked elsewhere in
-//! this crate, when the snapshot is built.
+//! Only the shape of one document is checked here: rules that span studies or arms are not checked
+//! by [`ConfigDocument::parse`].
 
 use std::collections::{BTreeMap, BTreeSet};
 
