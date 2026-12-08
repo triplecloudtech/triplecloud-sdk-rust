@@ -7,7 +7,7 @@ use std::{collections::BTreeMap, fs, path::PathBuf};
 
 use prost::Message;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Map, Number, Value};
 use triplecloud_evaluator::{
     snapshot::{Resolution, Snapshot, SnapshotError},
     wire::{BundlePayload, ConfigOverrides, PinnedOverrides},
@@ -90,7 +90,7 @@ enum ResolveExpectation {
     Resolved {
         version_id: String,
         is_pinned: bool,
-        parameters: BTreeMap<String, Value>,
+        parameters: Map<String, Value>,
         #[serde(default)]
         parameter_text: BTreeMap<String, String>,
     },
@@ -283,26 +283,26 @@ fn check_resolved(
             resolved.is_pinned()
         ));
     }
-    let mut actual = BTreeMap::new();
-    for (name, raw) in resolved.document().parameters() {
-        match serde_json::from_str::<Value>(raw.get()) {
+    let mut actual = Map::new();
+    for (name, value_text) in resolved.document().parameters() {
+        match serde_json::from_str::<Value>(value_text.get()) {
             Ok(value) => {
                 actual.insert(name.clone(), value);
             }
             Err(error) => problems.push(format!("parameter {name:?} is not JSON: {error}")),
         }
     }
-    if &actual != parameters {
+    if !json_objects_match(parameters, &actual) {
         problems.push(format!(
             "parameters: expected {parameters:?}, got {actual:?}"
         ));
     }
-    for (name, text) in parameter_text {
+    for (name, expected_text) in parameter_text {
         match resolved.document().parameters().get(name) {
-            Some(raw) if raw.get() == text => {}
-            Some(raw) => problems.push(format!(
-                "parameter_text {name:?}: expected {text}, got {}",
-                raw.get()
+            Some(value_text) if value_text.get() == expected_text => {}
+            Some(value_text) => problems.push(format!(
+                "parameter_text {name:?}: expected {expected_text}, got {}",
+                value_text.get()
             )),
             None => problems.push(format!("parameter_text {name:?}: parameter is missing")),
         }
@@ -311,6 +311,47 @@ fn check_resolved(
         Ok(())
     } else {
         Err(problems.join("; "))
+    }
+}
+
+/// Whether two JSON values are equal, numbers compared by value as `test-vectors/README.md` states.
+fn json_values_match(expected: &Value, actual: &Value) -> bool {
+    match (expected, actual) {
+        (Value::Number(expected), Value::Number(actual)) => numbers_match(expected, actual),
+        (Value::Array(expected), Value::Array(actual)) => {
+            expected.len() == actual.len()
+                && expected
+                    .iter()
+                    .zip(actual)
+                    .all(|(expected, actual)| json_values_match(expected, actual))
+        }
+        (Value::Object(expected), Value::Object(actual)) => json_objects_match(expected, actual),
+        (
+            Value::Null
+            | Value::Bool(_)
+            | Value::String(_)
+            | Value::Number(_)
+            | Value::Array(_)
+            | Value::Object(_),
+            _,
+        ) => expected == actual,
+    }
+}
+
+fn json_objects_match(expected: &Map<String, Value>, actual: &Map<String, Value>) -> bool {
+    expected.len() == actual.len()
+        && expected.iter().all(|(key, expected)| {
+            actual
+                .get(key)
+                .is_some_and(|actual| json_values_match(expected, actual))
+        })
+}
+
+/// Integers compare exactly; a pair with a float compares as doubles, so `1` equals `1.0`.
+fn numbers_match(expected: &Number, actual: &Number) -> bool {
+    match (expected.as_i128(), actual.as_i128()) {
+        (Some(expected), Some(actual)) => expected == actual,
+        (None, _) | (_, None) => expected.as_f64() == actual.as_f64(),
     }
 }
 

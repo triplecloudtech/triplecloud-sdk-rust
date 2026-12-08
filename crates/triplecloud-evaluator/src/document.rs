@@ -62,6 +62,12 @@ pub enum DocumentError {
         /// The end as written.
         end: i64,
     },
+    /// A study's name, layer or salt, or an arm's name, is the empty string.
+    #[error("{pointer}: the string must not be empty")]
+    EmptyString {
+        /// JSON Pointer of the string.
+        pointer: String,
+    },
     /// Two studies carry one name.
     #[error("{pointer}: the study name `{name}` is already taken")]
     DuplicateStudyName {
@@ -80,7 +86,7 @@ pub enum DocumentError {
     },
 }
 
-/// A parsed config document. Every value of it satisfies the shape rules of the registry.
+/// A parsed config document, holding to every rule [`ConfigDocument::parse`] enforces.
 #[derive(Debug, Clone)]
 pub struct ConfigDocument {
     parameters: BTreeMap<String, Box<RawValue>>,
@@ -92,10 +98,10 @@ impl ConfigDocument {
     ///
     /// # Errors
     ///
-    /// Refuses anything that is not the shape of the registry: unknown or missing keys, a
-    /// fallback that is not `{"exclude": true}` or a chain of at least two distinct units headed by
-    /// the study's unit, slots outside `0 <= start < end <= SLOT_COUNT`, a repeated study name, or a
-    /// repeated arm name within a study.
+    /// Refuses unknown or missing keys, a value of the wrong type, a fallback that is not
+    /// `{"exclude": true}` or a chain of at least two distinct units headed by the study's unit,
+    /// slots outside `0 <= start < end <= SLOT_COUNT`, an empty study name, layer, salt or arm name,
+    /// a repeated study name, and a repeated arm name within a study.
     pub fn parse(bytes: &[u8]) -> Result<Self, DocumentError> {
         let raw: RawDocument = serde_json::from_slice(bytes)?;
         let mut study_names = BTreeSet::new();
@@ -139,6 +145,9 @@ pub struct Study {
 
 impl Study {
     fn from_raw(raw: RawStudy, index: usize) -> Result<Self, DocumentError> {
+        refuse_empty_string(&raw.name, || format!("/studies/{index}/name"))?;
+        refuse_empty_string(&raw.layer, || format!("/studies/{index}/layer"))?;
+        refuse_empty_string(&raw.salt, || format!("/studies/{index}/salt"))?;
         let fallback = StudyFallback::from_raw(raw.fallback, raw.unit, index)?;
         let mut arm_names = BTreeSet::new();
         let mut arms = Vec::with_capacity(raw.arms.len());
@@ -287,6 +296,9 @@ pub struct StudyArm {
 
 impl StudyArm {
     fn from_raw(raw: RawArm, study_index: usize, arm_index: usize) -> Result<Self, DocumentError> {
+        refuse_empty_string(&raw.name, || {
+            format!("/studies/{study_index}/arms/{arm_index}/name")
+        })?;
         let pointer = format!("/studies/{study_index}/arms/{arm_index}/slots");
         Ok(Self {
             name: raw.name,
@@ -349,6 +361,15 @@ impl SlotRange {
     pub const fn contains(self, slot: u32) -> bool {
         self.start <= slot && slot < self.end
     }
+}
+
+/// Refuses `text` when it is empty, naming it by `pointer`; serves the name, layer and salt of a
+/// [`Study`] and the name of a [`StudyArm`].
+fn refuse_empty_string(text: &str, pointer: impl FnOnce() -> String) -> Result<(), DocumentError> {
+    if text.is_empty() {
+        return Err(DocumentError::EmptyString { pointer: pointer() });
+    }
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -414,6 +435,15 @@ mod tests {
         format!(
             r#"{{"parameters": {{}}, "studies": [{{"name": "s", "unit": "{unit}", "layer": "l",
             "salt": "x", "fallback": {fallback}, "arms": {arms}}}]}}"#
+        )
+    }
+
+    /// A document with one study whose name, layer and salt are spliced in as text.
+    fn labelled_study_document(name: &str, layer: &str, salt: &str) -> String {
+        format!(
+            r#"{{"parameters": {{}}, "studies": [{{"name": "{name}", "unit": "trace",
+            "layer": "{layer}", "salt": "{salt}", "fallback": {{"exclude": true}},
+            "arms": {ONE_ARM}}}]}}"#
         )
     }
 
@@ -622,6 +652,17 @@ mod tests {
                         {"name": "a", "slots": [10, 20], "parameters": {}}]"#,
                 ),
             ),
+            ("empty study name", labelled_study_document("", "l", "x")),
+            ("empty layer", labelled_study_document("s", "", "x")),
+            ("empty salt", labelled_study_document("s", "l", "")),
+            (
+                "empty arm name",
+                study_document(
+                    "end_user",
+                    r#"{"exclude": true}"#,
+                    r#"[{"name": "", "slots": [0, 10], "parameters": {}}]"#,
+                ),
+            ),
         ];
 
         for (label, json) in &cases {
@@ -646,9 +687,19 @@ mod tests {
                 {"name": "a", "slots": [10, 20], "parameters": {}}]"#,
         );
 
+        let empty_salt = labelled_study_document("s", "l", "");
+        let empty_arm_name = study_document(
+            "end_user",
+            r#"{"exclude": true}"#,
+            r#"[{"name": "a", "slots": [0, 10], "parameters": {}},
+                {"name": "", "slots": [10, 20], "parameters": {}}]"#,
+        );
+
         let wrong_head_error = ConfigDocument::parse(wrong_head.as_bytes()).unwrap_err();
         let slots_error = ConfigDocument::parse(slots.as_bytes()).unwrap_err();
         let arms_error = ConfigDocument::parse(arms.as_bytes()).unwrap_err();
+        let empty_salt_error = ConfigDocument::parse(empty_salt.as_bytes()).unwrap_err();
+        let empty_arm_name_error = ConfigDocument::parse(empty_arm_name.as_bytes()).unwrap_err();
 
         assert!(
             matches!(&wrong_head_error, DocumentError::ChainWrongHead { pointer, .. } if pointer == "/studies/0/fallback"),
@@ -661,6 +712,14 @@ mod tests {
         assert!(
             matches!(&arms_error, DocumentError::DuplicateArmName { pointer, .. } if pointer == "/studies/0/arms/1/name"),
             "{arms_error:?}"
+        );
+        assert!(
+            matches!(&empty_salt_error, DocumentError::EmptyString { pointer } if pointer == "/studies/0/salt"),
+            "{empty_salt_error:?}"
+        );
+        assert!(
+            matches!(&empty_arm_name_error, DocumentError::EmptyString { pointer } if pointer == "/studies/0/arms/1/name"),
+            "{empty_arm_name_error:?}"
         );
     }
 }

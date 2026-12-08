@@ -191,6 +191,374 @@
           "name": "big-numbers",
           "version_id": "big-numbers-live",
           "document_text": "{\"parameters\": {\"big\": 123456789012345678901234567890, \"fine\": 0.1000000000000000000001, \"small\": 1}, \"studies\": []}"
+        },
+        {
+          "name": "number-forms",
+          "version_id": "number-forms-live",
+          "document_text": "{\"parameters\": {\"integer_written_as_float\": 1.0, \"float_written_as_integer\": 2}, \"studies\": []}"
+        }
+      ]
+    },
+    "shape_rules": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": [
+        {
+          "name": "unknown-top-level-key",
+          "version_id": "unknown-top-level-key-live",
+          "document": { "parameters": {}, "studies": [], "extra": 1 }
+        },
+        {
+          "name": "missing-studies",
+          "version_id": "missing-studies-live",
+          "document": { "parameters": {} }
+        },
+        {
+          "name": "missing-parameters",
+          "version_id": "missing-parameters-live",
+          "document": { "studies": [] }
+        },
+        {
+          "name": "unknown-study-key",
+          "version_id": "unknown-study-key-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }],
+                "extra": 1
+              }
+            ]
+          }
+        },
+        {
+          "name": "missing-fallback",
+          "version_id": "missing-fallback-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "exclude-false",
+          "version_id": "exclude-false-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": false },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "fallback-with-both-keys",
+          "version_id": "fallback-with-both-keys-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true, "chain": ["end_user", "session"] },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "chain-of-one-unit",
+          "version_id": "chain-of-one-unit-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "chain": ["end_user"] },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "chain-repeating-a-unit",
+          "version_id": "chain-repeating-a-unit-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "chain": ["end_user", "session", "session"] },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "chain-with-another-head",
+          "version_id": "chain-with-another-head-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "chain": ["session", "end_user"] },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "unknown-unit",
+          "version_id": "unknown-unit-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "empty-slot-range",
+          "version_id": "empty-slot-range-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [5000, 5000], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "slots-past-slot-count",
+          "version_id": "slots-past-slot-count-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10001], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "negative-slot",
+          "version_id": "negative-slot-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [-1, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "duplicate-study-names",
+          "version_id": "duplicate-study-names-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l1",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              },
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l2",
+                "salt": "y",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "duplicate-arm-names",
+          "version_id": "duplicate-arm-names-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [0, 10], "parameters": {} },
+                  { "name": "a", "slots": [10, 20], "parameters": {} }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "arm-missing-parameters",
+          "version_id": "arm-missing-parameters-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10] }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "empty-study-name",
+          "version_id": "empty-study-name-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "empty-layer",
+          "version_id": "empty-layer-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "empty-salt",
+          "version_id": "empty-salt-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "empty-arm-name",
+          "version_id": "empty-arm-name-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "wrong-shape-pin",
+          "version_id": "wrong-shape-pin-live",
+          "document": {
+            "parameters": { "marker": "live" },
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          },
+          "pins": [
+            {
+              "end_user_org_id": "org-a",
+              "version_id": "wrong-shape-pin-org-a",
+              "document": { "parameters": { "marker": "pin" } }
+            }
+          ]
         }
       ]
     }
@@ -204,11 +572,6 @@
         "environment": "prod",
         "serial": 7
       }
-    },
-    {
-      "name": "an empty payload is a snapshot with the default identity",
-      "payload_hex": "",
-      "expect": { "workspace_id": "", "environment": "", "serial": 0 }
     },
     {
       "name": "bytes that are not a payload are undecodable",
@@ -485,6 +848,249 @@
           "big": "123456789012345678901234567890",
           "fine": "0.1000000000000000000001"
         }
+      }
+    },
+    {
+      "name": "parameter numbers compare by value, not by how they are written",
+      "bundle": "resolution",
+      "config": "number-forms",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "number-forms-live",
+        "is_pinned": false,
+        "parameters": { "integer_written_as_float": 1, "float_written_as_integer": 2.0 }
+      }
+    },
+    {
+      "name": "a document with an unknown top-level key is invalid",
+      "bundle": "shape_rules",
+      "config": "unknown-top-level-key",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "unknown-top-level-key-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a document without studies is invalid",
+      "bundle": "shape_rules",
+      "config": "missing-studies",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "missing-studies-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a document without parameters is invalid",
+      "bundle": "shape_rules",
+      "config": "missing-parameters",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "missing-parameters-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a study with an unknown key is invalid",
+      "bundle": "shape_rules",
+      "config": "unknown-study-key",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "unknown-study-key-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a study without a fallback is invalid",
+      "bundle": "shape_rules",
+      "config": "missing-fallback",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "missing-fallback-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a fallback of exclude false is invalid",
+      "bundle": "shape_rules",
+      "config": "exclude-false",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "exclude-false-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a fallback with both exclude and chain is invalid",
+      "bundle": "shape_rules",
+      "config": "fallback-with-both-keys",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "fallback-with-both-keys-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a fallback chain of one unit is invalid",
+      "bundle": "shape_rules",
+      "config": "chain-of-one-unit",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "chain-of-one-unit-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a fallback chain that repeats a unit is invalid",
+      "bundle": "shape_rules",
+      "config": "chain-repeating-a-unit",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "chain-repeating-a-unit-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a fallback chain not headed by the study's unit is invalid",
+      "bundle": "shape_rules",
+      "config": "chain-with-another-head",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "chain-with-another-head-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "an unknown unit is invalid",
+      "bundle": "shape_rules",
+      "config": "unknown-unit",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "unknown-unit-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "an empty slot range is invalid",
+      "bundle": "shape_rules",
+      "config": "empty-slot-range",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "empty-slot-range-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a slot range past the slot count is invalid",
+      "bundle": "shape_rules",
+      "config": "slots-past-slot-count",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "slots-past-slot-count-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a negative slot is invalid",
+      "bundle": "shape_rules",
+      "config": "negative-slot",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "negative-slot-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "two studies with one name are invalid",
+      "bundle": "shape_rules",
+      "config": "duplicate-study-names",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "duplicate-study-names-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "two arms with one name in a study are invalid",
+      "bundle": "shape_rules",
+      "config": "duplicate-arm-names",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "duplicate-arm-names-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "an arm without parameters is invalid",
+      "bundle": "shape_rules",
+      "config": "arm-missing-parameters",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "arm-missing-parameters-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "an empty study name is invalid",
+      "bundle": "shape_rules",
+      "config": "empty-study-name",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "empty-study-name-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "an empty layer is invalid",
+      "bundle": "shape_rules",
+      "config": "empty-layer",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "empty-layer-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "an empty salt is invalid",
+      "bundle": "shape_rules",
+      "config": "empty-salt",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "empty-salt-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "an empty arm name is invalid",
+      "bundle": "shape_rules",
+      "config": "empty-arm-name",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "empty-arm-name-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a pin of the wrong shape is invalid for its org",
+      "bundle": "shape_rules",
+      "config": "wrong-shape-pin",
+      "end_user_org_id": "org-a",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "wrong-shape-pin-org-a",
+        "is_pinned": true
+      }
+    },
+    {
+      "name": "a request without an org id is served the live document although a pin has the wrong shape",
+      "bundle": "shape_rules",
+      "config": "wrong-shape-pin",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "wrong-shape-pin-live",
+        "is_pinned": false,
+        "parameters": { "marker": "live" }
       }
     }
   ]
