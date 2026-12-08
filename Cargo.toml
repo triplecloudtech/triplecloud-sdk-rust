@@ -24,6 +24,8 @@ serde      = { version = "1", features = ["derive"] }
 # trust depends on this crate, and that feature changes the version ids it computes.
 serde_json = { version = "1", features = ["raw_value"] }
 thiserror  = "2"
+# SHA-256 of the slot hash (`bucketing`): pure Rust, no I/O, and the only hash the vectors pin.
+sha2       = "0.11"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

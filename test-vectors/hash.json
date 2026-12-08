@@ -1,0 +1,604 @@
+{
+  "slot_cases": [
+    {
+      "name": "ascii ids",
+      "salt": "checkout-v1",
+      "workspace_id": "ws_123",
+      "unit": "end_user",
+      "unit_id": "user-42",
+      "digest_prefix_hex": "3980407b541ac35b",
+      "slot": 1483
+    },
+    {
+      "name": "ascii ids, another salt",
+      "salt": "checkout-v2",
+      "workspace_id": "ws_123",
+      "unit": "end_user",
+      "unit_id": "user-42",
+      "digest_prefix_hex": "bf450fa0835578f8",
+      "slot": 1864
+    },
+    {
+      "name": "ascii ids, another workspace",
+      "salt": "checkout-v1",
+      "workspace_id": "ws_456",
+      "unit": "end_user",
+      "unit_id": "user-42",
+      "digest_prefix_hex": "01d25321e30b4a6a",
+      "slot": 9850
+    },
+    {
+      "name": "two-byte character in the unit id",
+      "salt": "checkout-v1",
+      "workspace_id": "ws_123",
+      "unit": "end_user",
+      "unit_id": "Zoë",
+      "digest_prefix_hex": "fb2205af8015c433",
+      "slot": 51
+    },
+    {
+      "name": "three-byte characters in the unit id",
+      "salt": "checkout-v1",
+      "workspace_id": "ws_123",
+      "unit": "end_user",
+      "unit_id": "用户-42",
+      "digest_prefix_hex": "8ee3f73a565df5e2",
+      "slot": 8034
+    },
+    {
+      "name": "four-byte character in the unit id",
+      "salt": "checkout-v1",
+      "workspace_id": "ws_123",
+      "unit": "end_user",
+      "unit_id": "𝔘",
+      "digest_prefix_hex": "53193d2df5cb0452",
+      "slot": 578
+    },
+    {
+      "name": "non-ASCII salt",
+      "salt": "用户-salt-Zoë",
+      "workspace_id": "ws_123",
+      "unit": "end_user",
+      "unit_id": "user-42",
+      "digest_prefix_hex": "21b277b5929d2cb9",
+      "slot": 8713
+    },
+    {
+      "name": "non-ASCII workspace id",
+      "salt": "checkout-v1",
+      "workspace_id": "ws-𝔘",
+      "unit": "end_user",
+      "unit_id": "user-42",
+      "digest_prefix_hex": "1567fae4d625b305",
+      "slot": 6597
+    },
+    {
+      "name": "empty salt",
+      "salt": "",
+      "workspace_id": "ws_123",
+      "unit": "end_user",
+      "unit_id": "user-42",
+      "digest_prefix_hex": "9ae18c30f0397db3",
+      "slot": 8163
+    },
+    {
+      "name": "empty unit id",
+      "salt": "checkout-v1",
+      "workspace_id": "ws_123",
+      "unit": "end_user",
+      "unit_id": "",
+      "digest_prefix_hex": "488b1055f48a81a9",
+      "slot": 5017
+    },
+    {
+      "name": "empty salt and unit id",
+      "salt": "",
+      "workspace_id": "ws_123",
+      "unit": "session",
+      "unit_id": "",
+      "digest_prefix_hex": "e3f322e252c5d174",
+      "slot": 84
+    },
+    {
+      "name": "very long unit id",
+      "salt": "checkout-v1",
+      "workspace_id": "ws_123",
+      "unit": "end_user",
+      "unit_id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "digest_prefix_hex": "d820b4702941970e",
+      "slot": 6366
+    },
+    {
+      "name": "very long non-ASCII unit id",
+      "salt": "checkout-v1",
+      "workspace_id": "ws_123",
+      "unit": "trace",
+      "unit_id": "用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用用",
+      "digest_prefix_hex": "4e0d7ab105e31f55",
+      "slot": 8373
+    },
+    {
+      "name": "unit end_user, shared id",
+      "salt": "checkout-v1",
+      "workspace_id": "ws_123",
+      "unit": "end_user",
+      "unit_id": "shared-id-1",
+      "digest_prefix_hex": "ecfe9d95ea4df842",
+      "slot": 5826
+    },
+    {
+      "name": "unit end_user_org, shared id",
+      "salt": "checkout-v1",
+      "workspace_id": "ws_123",
+      "unit": "end_user_org",
+      "unit_id": "shared-id-1",
+      "digest_prefix_hex": "32b72f8c6cde3ab7",
+      "slot": 7111
+    },
+    {
+      "name": "unit session, shared id",
+      "salt": "checkout-v1",
+      "workspace_id": "ws_123",
+      "unit": "session",
+      "unit_id": "shared-id-1",
+      "digest_prefix_hex": "8c4889ef6be836e5",
+      "slot": 7845
+    },
+    {
+      "name": "unit trace, shared id",
+      "salt": "checkout-v1",
+      "workspace_id": "ws_123",
+      "unit": "trace",
+      "unit_id": "shared-id-1",
+      "digest_prefix_hex": "3a613f532cf34051",
+      "slot": 8593
+    },
+    {
+      "name": "unit llm_request, shared id",
+      "salt": "checkout-v1",
+      "workspace_id": "ws_123",
+      "unit": "llm_request",
+      "unit_id": "shared-id-1",
+      "digest_prefix_hex": "c16222ab74e7c036",
+      "slot": 3014
+    },
+    {
+      "name": "length prefix: salt ab, workspace c",
+      "salt": "ab",
+      "workspace_id": "c",
+      "unit": "end_user",
+      "unit_id": "u1",
+      "digest_prefix_hex": "5c200ebe135816ec",
+      "slot": 6348
+    },
+    {
+      "name": "length prefix: salt a, workspace bc",
+      "salt": "a",
+      "workspace_id": "bc",
+      "unit": "end_user",
+      "unit_id": "u1",
+      "digest_prefix_hex": "6a27318e5c7a240a",
+      "slot": 2346
+    },
+    {
+      "name": "length prefix: unit id ends the key, short",
+      "salt": "s",
+      "workspace_id": "w",
+      "unit": "session",
+      "unit_id": "ab",
+      "digest_prefix_hex": "19b0d86fba07f95f",
+      "slot": 8095
+    },
+    {
+      "name": "length prefix: unit id moved a byte into the workspace",
+      "salt": "s",
+      "workspace_id": "wa",
+      "unit": "session",
+      "unit_id": "b",
+      "digest_prefix_hex": "a843e0dd686c492f",
+      "slot": 8527
+    }
+  ],
+  "unit_cases": [
+    {
+      "name": "end_user takes end_user_id",
+      "context": {
+        "end_user_id": "u1",
+        "end_user_org_id": "o1",
+        "session_id": "s1",
+        "trace_id": "t1",
+        "call_sequence": 7
+      },
+      "unit": "end_user",
+      "fallback": {
+        "exclude": true
+      },
+      "expect": {
+        "unit": "end_user",
+        "unit_id": "u1"
+      }
+    },
+    {
+      "name": "end_user_org takes end_user_org_id",
+      "context": {
+        "end_user_id": "u1",
+        "end_user_org_id": "o1",
+        "session_id": "s1",
+        "trace_id": "t1",
+        "call_sequence": 7
+      },
+      "unit": "end_user_org",
+      "fallback": {
+        "exclude": true
+      },
+      "expect": {
+        "unit": "end_user_org",
+        "unit_id": "o1"
+      }
+    },
+    {
+      "name": "session takes session_id",
+      "context": {
+        "end_user_id": "u1",
+        "end_user_org_id": "o1",
+        "session_id": "s1",
+        "trace_id": "t1",
+        "call_sequence": 7
+      },
+      "unit": "session",
+      "fallback": {
+        "exclude": true
+      },
+      "expect": {
+        "unit": "session",
+        "unit_id": "s1"
+      }
+    },
+    {
+      "name": "trace takes trace_id",
+      "context": {
+        "end_user_id": "u1",
+        "end_user_org_id": "o1",
+        "session_id": "s1",
+        "trace_id": "t1",
+        "call_sequence": 7
+      },
+      "unit": "trace",
+      "fallback": {
+        "exclude": true
+      },
+      "expect": {
+        "unit": "trace",
+        "unit_id": "t1"
+      }
+    },
+    {
+      "name": "llm_request joins trace id and call sequence",
+      "context": {
+        "end_user_id": "u1",
+        "end_user_org_id": "o1",
+        "session_id": "s1",
+        "trace_id": "t1",
+        "call_sequence": 7
+      },
+      "unit": "llm_request",
+      "fallback": {
+        "exclude": true
+      },
+      "expect": {
+        "unit": "llm_request",
+        "unit_id": "t1/7"
+      }
+    },
+    {
+      "name": "llm_request at call sequence zero",
+      "context": {
+        "trace_id": "t1",
+        "call_sequence": 0
+      },
+      "unit": "llm_request",
+      "fallback": {
+        "exclude": true
+      },
+      "expect": {
+        "unit": "llm_request",
+        "unit_id": "t1/0"
+      }
+    },
+    {
+      "name": "llm_request at the largest call sequence",
+      "context": {
+        "trace_id": "t1",
+        "call_sequence": 4294967295
+      },
+      "unit": "llm_request",
+      "fallback": {
+        "exclude": true
+      },
+      "expect": {
+        "unit": "llm_request",
+        "unit_id": "t1/4294967295"
+      }
+    },
+    {
+      "name": "ids are used as given",
+      "context": {
+        "end_user_id": " User-É "
+      },
+      "unit": "end_user",
+      "fallback": {
+        "exclude": true
+      },
+      "expect": {
+        "unit": "end_user",
+        "unit_id": " User-É "
+      }
+    },
+    {
+      "name": "exclude: llm_request without a call sequence is missing",
+      "context": {
+        "trace_id": "t1"
+      },
+      "unit": "llm_request",
+      "fallback": {
+        "exclude": true
+      },
+      "expect": "missing"
+    },
+    {
+      "name": "exclude: llm_request without a trace id is missing",
+      "context": {
+        "call_sequence": 3
+      },
+      "unit": "llm_request",
+      "fallback": {
+        "exclude": true
+      },
+      "expect": "missing"
+    },
+    {
+      "name": "exclude: llm_request with an empty trace id is missing",
+      "context": {
+        "trace_id": "",
+        "call_sequence": 3
+      },
+      "unit": "llm_request",
+      "fallback": {
+        "exclude": true
+      },
+      "expect": "missing"
+    },
+    {
+      "name": "exclude: an empty end_user_id is missing",
+      "context": {
+        "end_user_id": ""
+      },
+      "unit": "end_user",
+      "fallback": {
+        "exclude": true
+      },
+      "expect": "missing"
+    },
+    {
+      "name": "exclude: other units do not stand in",
+      "context": {
+        "end_user_id": "u1",
+        "trace_id": "t1"
+      },
+      "unit": "session",
+      "fallback": {
+        "exclude": true
+      },
+      "expect": "missing"
+    },
+    {
+      "name": "exclude: an empty context is missing",
+      "context": {},
+      "unit": "end_user",
+      "fallback": {
+        "exclude": true
+      },
+      "expect": "missing"
+    },
+    {
+      "name": "chain: the head wins when present",
+      "context": {
+        "end_user_id": "u1",
+        "end_user_org_id": "o1",
+        "session_id": "s1",
+        "trace_id": "t1",
+        "call_sequence": 7
+      },
+      "unit": "session",
+      "fallback": {
+        "chain": [
+          "session",
+          "end_user",
+          "trace"
+        ]
+      },
+      "expect": {
+        "unit": "session",
+        "unit_id": "s1"
+      }
+    },
+    {
+      "name": "chain: the next unit when the head is missing",
+      "context": {
+        "end_user_id": "u1",
+        "trace_id": "t1"
+      },
+      "unit": "session",
+      "fallback": {
+        "chain": [
+          "session",
+          "end_user",
+          "trace"
+        ]
+      },
+      "expect": {
+        "unit": "end_user",
+        "unit_id": "u1"
+      }
+    },
+    {
+      "name": "chain: the last unit when the others are missing",
+      "context": {
+        "trace_id": "t1"
+      },
+      "unit": "session",
+      "fallback": {
+        "chain": [
+          "session",
+          "end_user",
+          "trace"
+        ]
+      },
+      "expect": {
+        "unit": "trace",
+        "unit_id": "t1"
+      }
+    },
+    {
+      "name": "chain: chain order, not unit order, decides",
+      "context": {
+        "end_user_id": "u1",
+        "session_id": "s1"
+      },
+      "unit": "trace",
+      "fallback": {
+        "chain": [
+          "trace",
+          "session",
+          "end_user"
+        ]
+      },
+      "expect": {
+        "unit": "session",
+        "unit_id": "s1"
+      }
+    },
+    {
+      "name": "chain: no unit present is missing",
+      "context": {
+        "end_user_org_id": "o1"
+      },
+      "unit": "session",
+      "fallback": {
+        "chain": [
+          "session",
+          "end_user",
+          "trace"
+        ]
+      },
+      "expect": "missing"
+    },
+    {
+      "name": "chain: an empty end_user_id is skipped",
+      "context": {
+        "end_user_id": "",
+        "session_id": "s1"
+      },
+      "unit": "end_user",
+      "fallback": {
+        "chain": [
+          "end_user",
+          "session"
+        ]
+      },
+      "expect": {
+        "unit": "session",
+        "unit_id": "s1"
+      }
+    },
+    {
+      "name": "chain: all empty strings is missing",
+      "context": {
+        "end_user_id": "",
+        "session_id": ""
+      },
+      "unit": "end_user",
+      "fallback": {
+        "chain": [
+          "end_user",
+          "session"
+        ]
+      },
+      "expect": "missing"
+    },
+    {
+      "name": "chain: llm_request with a trace id only falls through to trace",
+      "context": {
+        "trace_id": "t1"
+      },
+      "unit": "llm_request",
+      "fallback": {
+        "chain": [
+          "llm_request",
+          "trace"
+        ]
+      },
+      "expect": {
+        "unit": "trace",
+        "unit_id": "t1"
+      }
+    },
+    {
+      "name": "chain: llm_request with a call sequence only falls through to session",
+      "context": {
+        "call_sequence": 2,
+        "session_id": "s1"
+      },
+      "unit": "llm_request",
+      "fallback": {
+        "chain": [
+          "llm_request",
+          "trace",
+          "session"
+        ]
+      },
+      "expect": {
+        "unit": "session",
+        "unit_id": "s1"
+      }
+    },
+    {
+      "name": "chain: llm_request with both parts is used",
+      "context": {
+        "end_user_id": "u1",
+        "end_user_org_id": "o1",
+        "session_id": "s1",
+        "trace_id": "t1",
+        "call_sequence": 7
+      },
+      "unit": "llm_request",
+      "fallback": {
+        "chain": [
+          "llm_request",
+          "trace"
+        ]
+      },
+      "expect": {
+        "unit": "llm_request",
+        "unit_id": "t1/7"
+      }
+    },
+    {
+      "name": "chain: end_user_org is a chain member",
+      "context": {
+        "end_user_org_id": "o1"
+      },
+      "unit": "end_user",
+      "fallback": {
+        "chain": [
+          "end_user",
+          "end_user_org"
+        ]
+      },
+      "expect": {
+        "unit": "end_user_org",
+        "unit_id": "o1"
+      }
+    }
+  ]
+}

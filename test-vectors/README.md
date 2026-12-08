@@ -7,6 +7,7 @@ in this repository first, then in every port.
 | File | What it pins |
 | --- | --- |
 | `resolve.json` | Reading a bundle payload into a snapshot, and resolving a config (live or pinned) from it. |
+| `hash.json` | The unit a study hashes for a request context, and the slot a unit lands in. |
 
 Later stories add files beside `resolve.json`; each file states its own format here.
 
@@ -95,3 +96,49 @@ A port checks it besides `parameters`. It is there for numbers a double cannot h
 port's JSON parser may round: a port must keep the text of such a value and compare it as text.
 It is meaningful only for a document given as `document_text`: a document given as `document` is
 serialized by the runner, and the text that produces differs from one language to another.
+
+## `hash.json`
+
+Top-level keys: `slot_cases`, `unit_cases`. The Rust runner is
+`crates/triplecloud-evaluator/tests/bucketing_vectors.rs`. The expected values were produced by an
+independent implementation (Python `hashlib`), never by the crate.
+
+### The slot
+
+A slot is the first 8 bytes, big-endian, of SHA-256 over this message, read as an unsigned 64-bit
+number modulo 10,000 (`SLOT_COUNT`):
+
+1. the ASCII bytes `triplecloud.evaluator.v1.slot`, then one `0x00` byte;
+2. for each of salt, workspace id, unit wire name and unit id, in that order: its UTF-8 byte length
+   as an unsigned 32-bit big-endian number, followed by its bytes.
+
+The length is the number of bytes, not characters. The unit wire name is the unit's JSON name
+(`end_user`, `end_user_org`, `session`, `trace`, `llm_request`), so one string used as two kinds of
+unit lands in two slots. The hash is defined for empty strings, although a request context never
+yields an empty unit id.
+
+### Slot cases
+
+Each case has `name`, `salt`, `workspace_id`, `unit`, `unit_id`, `digest_prefix_hex` and `slot`.
+A port computes the slot of the four inputs and compares it with `slot`. `digest_prefix_hex` is the
+first 8 bytes of the digest as lowercase hexadecimal: a port also checks it, so a wrong byte layout
+shows up before the modulo hides it. The cases cover non-ASCII text of 2, 3 and 4 bytes per
+character, empty fields, a 1,000-character id, every unit with one id, and pairs that differ only
+by moving a byte between adjacent fields, which the length prefixes keep apart.
+
+### Unit cases
+
+Each case has `name`, `context`, `unit`, `fallback` and `expect`.
+
+- `context` is an object with any of `end_user_id`, `end_user_org_id`, `session_id` and `trace_id`
+  as strings and `call_sequence` as a non-negative integer that fits 32 bits. A field that is absent
+  or `""` is missing.
+- `unit` is the unit of the study; `fallback` is `{"exclude": true}` or `{"chain": [unit, ...]}`
+  whose first unit is `unit`.
+- `expect` is `{"unit": ..., "unit_id": ...}`, the unit selected and its id, or the string
+  `"missing"` when the request is left out of the study.
+
+The id of a unit is the context field of the same name (`end_user` takes `end_user_id`, and so on),
+except `llm_request`: the trace id, `/`, and the decimal call sequence, missing if either part is.
+Ids are used exactly as given. `exclude` tries only `unit`; a chain tries its units in the order
+listed and takes the first the context has, which may be a later one than `unit`.
