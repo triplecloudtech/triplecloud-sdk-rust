@@ -47,7 +47,7 @@ message ConfigOverrides {
   repeated PinnedOverrides pins = 4;
 }
 
-// The version one end user organization is pinned to, in place of the live version of a config. The function resolve_config of the trust agent config crate is the reference algorithm.
+// The version one end user organization is pinned to, in place of the live version of a config. The crate triplecloud-evaluator of the triplecloud-sdk-rust repository is the reference algorithm.
 message PinnedOverrides {
   // The customer's own id of the end user's organization the pin applies to, 1 to 128 ASCII characters from ! to ~ with no spaces, compared byte for byte and case-sensitive. It is unique within the pins of a config.
   string end_user_org_id = 1;
