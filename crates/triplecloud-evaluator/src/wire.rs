@@ -10,11 +10,25 @@ mod generated {
 
 pub use generated::{BundlePayload, ConfigOverrides, PinnedOverrides, SignedBundle};
 
+/// The text of the `.proto` file the wire types are generated from, byte for byte, so that a
+/// consumer holding its own copy can check that both have the same bytes.
+// The same path `build.rs` compiles.
+pub const BUNDLE_PROTO: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../proto/triplecloud/agent_config/v1/bundle.proto"
+));
+
 #[cfg(test)]
 mod tests {
     use prost::Message;
 
-    use super::{BundlePayload, ConfigOverrides, PinnedOverrides};
+    use super::{BUNDLE_PROTO, BundlePayload, ConfigOverrides, PinnedOverrides};
+
+    #[test]
+    fn the_bundle_proto_text_is_the_file_the_types_are_generated_from() {
+        assert!(BUNDLE_PROTO.contains("message BundlePayload"));
+        assert!(BUNDLE_PROTO.contains("package triplecloud.agent_config.v1;"));
+    }
 
     #[test]
     fn wire_payload_round_trips_through_its_bytes() {
