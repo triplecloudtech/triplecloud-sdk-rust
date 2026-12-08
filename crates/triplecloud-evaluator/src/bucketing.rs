@@ -61,8 +61,8 @@ mod tests {
 
     #[test]
     fn moving_a_byte_between_adjacent_fields_changes_the_slot() {
-        let first = compute_slot("ab", "c", StudyUnit::EndUser, "u1");
-        let second = compute_slot("a", "bc", StudyUnit::EndUser, "u1");
-        assert_eq!((first, second), (6348, 2346));
+        let first_slot = compute_slot("ab", "c", StudyUnit::EndUser, "u1");
+        let second_slot = compute_slot("a", "bc", StudyUnit::EndUser, "u1");
+        assert_eq!((first_slot, second_slot), (6348, 2346));
     }
 }

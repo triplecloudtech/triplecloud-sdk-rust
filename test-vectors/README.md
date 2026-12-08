@@ -124,7 +124,8 @@ yields an empty unit id.
 Each case has `name`, `salt`, `workspace_id`, `unit`, `unit_id`, `digest_prefix_hex` and `slot`.
 A port computes the slot of the four inputs and compares it with `slot`. `digest_prefix_hex` is the
 first 8 bytes of the digest as lowercase hexadecimal: a port also checks it, so a wrong byte layout
-shows up before the modulo hides it. The cases cover non-ASCII text of 2, 3 and 4 bytes per
+shows up before the modulo hides it. It is 16 lowercase hexadecimal digits. The Rust reference
+runner checks it only for consistency with `slot`, because the crate exposes no digest. The cases cover non-ASCII text of 2, 3 and 4 bytes per
 character, empty fields, a 1,000-character id, every unit with one id, and pairs that differ only
 by moving a byte between adjacent fields, which the length prefixes keep apart.
 
@@ -134,7 +135,7 @@ Each case has `name`, `context`, `unit`, `fallback` and `expect`.
 
 - `context` is an object with any of `end_user_id`, `end_user_org_id`, `session_id` and `trace_id`
   as strings and `call_sequence` as a non-negative integer that fits 32 bits. A field that is absent
-  or `""` is missing.
+  or `""` is missing; `null` is not allowed.
 - `unit` is the unit of the study; `fallback` is `{"exclude": true}` or `{"chain": [unit, ...]}`
   whose first unit is `unit`.
 - `expect` is `{"unit": ..., "unit_id": ...}`, the unit selected and its id, or the string
@@ -161,8 +162,9 @@ passes when, for every unit:
 
 - `sum((observed - expected)^2)` equals `sum_squared_deviation` exactly. It is an integer, so any
   language reproduces it; it pins the distribution, not just its quality.
-- That sum divided by `expected` is at most `max_chi_square`, the critical value at p = 0.001 for
-  `slot_count - 1` degrees of freedom. `chi_square_critical_value` states how it was computed.
+- That sum divided by `expected` is at most `max_chi_square`, the 0.999 quantile (upper-tail
+  p = 0.001) of the chi-square distribution with `slot_count - 1` degrees of freedom. `chi_square_critical_value` states how it was
+  computed.
 
 ## `anti_shuffle.json`
 
@@ -177,3 +179,6 @@ for every step:
 - the number of ids in treatment equals `treatment_count` and in control `control_count`;
 - every id that was in an arm at the previous step is in the same arm at this step: a unit never
   moves between arms and never leaves one when an arm grows, it only joins from unassigned slots.
+
+A port assigns the arms through the slot-ownership code its evaluation uses, not with range
+arithmetic in the runner; otherwise a port that splits by weight would pass without being tested.

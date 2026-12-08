@@ -6,12 +6,12 @@
 
 use std::{fs, path::PathBuf};
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 use triplecloud_evaluator::{
     bucketing::compute_slot,
     context::RequestContext,
-    document::{SLOT_COUNT, StudyFallback, StudyUnit},
+    document::{ConfigDocument, SLOT_COUNT, Study, StudyArm, StudyUnit},
 };
 
 fn load_vector_file<T: for<'de> Deserialize<'de>>(file_name: &str) -> T {
@@ -81,17 +81,31 @@ struct UnitCase {
     name: String,
     context: VectorContext,
     unit: StudyUnit,
-    fallback: VectorFallback,
+    fallback: Value,
     expect: UnitExpectation,
+}
+
+/// A context field is absent or a value; `null` is refused, as `test-vectors/README.md` states.
+fn refuse_null<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(deserializer).map(Some)
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct VectorContext {
+    #[serde(default, deserialize_with = "refuse_null")]
     end_user_id: Option<String>,
+    #[serde(default, deserialize_with = "refuse_null")]
     end_user_org_id: Option<String>,
+    #[serde(default, deserialize_with = "refuse_null")]
     session_id: Option<String>,
+    #[serde(default, deserialize_with = "refuse_null")]
     trace_id: Option<String>,
+    #[serde(default, deserialize_with = "refuse_null")]
     call_sequence: Option<u32>,
 }
 
@@ -117,24 +131,27 @@ impl VectorContext {
     }
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "snake_case", deny_unknown_fields)]
-enum VectorFallback {
-    Exclude(bool),
-    Chain(Vec<StudyUnit>),
-}
-
-impl VectorFallback {
-    fn to_study_fallback(&self, unit: StudyUnit) -> Result<StudyFallback, String> {
-        match self {
-            Self::Exclude(true) => Ok(StudyFallback::Exclude),
-            Self::Exclude(false) => Err("exclude must be true".to_owned()),
-            Self::Chain(units) if units.first() == Some(&unit) && units.len() >= 2 => {
-                Ok(StudyFallback::Chain(units.clone()))
-            }
-            Self::Chain(_) => Err("a chain has two or more units and starts with the unit".into()),
-        }
-    }
+/// A document of one study, parsed by the crate, so the case's unit and fallback are checked by
+/// the same rules the evaluator relies on.
+fn parse_study(unit: StudyUnit, fallback: &Value, arms: &Value) -> Result<Study, String> {
+    let document = serde_json::json!({
+        "parameters": {},
+        "studies": [{
+            "name": "study",
+            "unit": unit.as_str(),
+            "layer": "layer",
+            "salt": "salt",
+            "fallback": fallback,
+            "arms": arms,
+        }],
+    });
+    let bytes = serde_json::to_vec(&document).map_err(|error| error.to_string())?;
+    let parsed = ConfigDocument::parse(&bytes).map_err(|error| format!("{error}"))?;
+    parsed
+        .studies()
+        .first()
+        .cloned()
+        .ok_or_else(|| "the document has no study".to_owned())
 }
 
 /// `"missing"`, or the unit and id selected.
@@ -153,17 +170,22 @@ struct SelectedExpectation {
 }
 
 fn decode_hex_u64(hex: &str) -> Result<u64, String> {
-    if hex.len() != 16 {
-        return Err(format!("digest_prefix_hex {hex:?} is not 8 bytes"));
+    let is_lowercase_hex = hex
+        .bytes()
+        .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'));
+    if hex.len() != 16 || !is_lowercase_hex {
+        return Err(format!(
+            "digest_prefix_hex {hex:?} is not 16 lowercase hex digits"
+        ));
     }
     u64::from_str_radix(hex, 16)
         .map_err(|error| format!("digest_prefix_hex {hex:?} is not hex: {error}"))
 }
 
 fn check_slot_case(case: &SlotCase) -> Result<(), String> {
-    let actual = compute_slot(&case.salt, &case.workspace_id, case.unit, &case.unit_id);
-    if actual != case.slot {
-        return Err(format!("expected slot {}, got {actual}", case.slot));
+    let actual_slot = compute_slot(&case.salt, &case.workspace_id, case.unit, &case.unit_id);
+    if actual_slot != case.slot {
+        return Err(format!("expected slot {}, got {actual_slot}", case.slot));
     }
     // The prefix is a debugging aid; this keeps the file honest about its own slot.
     let prefix = decode_hex_u64(&case.digest_prefix_hex)?;
@@ -176,10 +198,14 @@ fn check_slot_case(case: &SlotCase) -> Result<(), String> {
     Ok(())
 }
 
+fn one_arm() -> Value {
+    serde_json::json!([{ "name": "arm", "slots": [0, 10], "parameters": {} }])
+}
+
 fn check_unit_case(case: &UnitCase) -> Result<(), String> {
-    let fallback = case.fallback.to_study_fallback(case.unit)?;
+    let study = parse_study(case.unit, &case.fallback, &one_arm())?;
     let context = case.context.to_request_context();
-    let selected = context.select_unit(case.unit, &fallback);
+    let selected = context.select_unit(&study);
     match (&case.expect, selected) {
         (UnitExpectation::Missing(marker), _) if marker != "missing" => Err(format!(
             "expect {marker:?} is neither \"missing\" nor an object"
@@ -283,10 +309,10 @@ fn sum_squared_deviation(vectors: &UniformityFile, unit: &UniformityUnit) -> Res
         let slot = compute_slot(&vectors.salt, &vectors.workspace_id, unit.unit, &id);
         observed[slot as usize] += 1;
     }
-    let expected = u64::from(vectors.id_count / vectors.slot_count);
+    let expected_count = u64::from(vectors.id_count / vectors.slot_count);
     Ok(observed
         .iter()
-        .map(|&count| count.abs_diff(expected).pow(2))
+        .map(|&count| count.abs_diff(expected_count).pow(2))
         .sum())
 }
 
@@ -298,9 +324,9 @@ fn check_uniformity_unit(vectors: &UniformityFile, unit: &UniformityUnit) -> Res
             unit.sum_squared_deviation
         ));
     }
-    let expected = f64::from(vectors.id_count) / f64::from(vectors.slot_count);
+    let expected_count = f64::from(vectors.id_count) / f64::from(vectors.slot_count);
     #[allow(clippy::cast_precision_loss, reason = "the sum is far below 2^53")]
-    let chi_square = sum as f64 / expected;
+    let chi_square = sum as f64 / expected_count;
     if chi_square > vectors.max_chi_square {
         return Err(format!(
             "chi-square {chi_square} is above the maximum {}",
@@ -360,23 +386,38 @@ struct AntiShuffleStep {
     control_count: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Arm {
-    Treatment,
-    Control,
-}
+const TREATMENT: &str = "treatment";
+const CONTROL: &str = "control";
+/// How many of the ids that changed arm a failure message names.
+const MOVED_IDS_SHOWN: usize = 5;
 
 impl AntiShuffleFile {
-    fn arm_of(&self, slot: u32, width: u32) -> Option<Arm> {
-        let in_arm = |start: u32| (start..start + width).contains(&slot);
-        if in_arm(self.treatment_start) {
-            Some(Arm::Treatment)
-        } else if in_arm(self.control_start) {
-            Some(Arm::Control)
-        } else {
-            None
-        }
+    /// The study of one step, built by the crate's own parser: treatment `[start, start + width)`
+    /// and control likewise.
+    fn parse_step_study(&self, width: u32) -> Result<Study, String> {
+        let arms = serde_json::json!([
+            {
+                "name": TREATMENT,
+                "slots": [self.treatment_start, self.treatment_start + width],
+                "parameters": {},
+            },
+            {
+                "name": CONTROL,
+                "slots": [self.control_start, self.control_start + width],
+                "parameters": {},
+            },
+        ]);
+        parse_study(self.unit, &serde_json::json!({ "exclude": true }), &arms)
     }
+}
+
+/// The name of the arm of `study` that owns `slot`, if any.
+fn arm_name_of(study: &Study, slot: u32) -> Option<&str> {
+    study
+        .arms()
+        .iter()
+        .find(|arm| arm.slots().contains(slot))
+        .map(StudyArm::name)
 }
 
 #[test]
@@ -389,38 +430,35 @@ fn anti_shuffle_matches_the_vectors() {
             .all(|pair| pair[0].width < pair[1].width),
         "steps ramp up: widths strictly increase"
     );
-    assert!(
-        vectors.steps.iter().all(|step| {
-            vectors.treatment_start + step.width <= vectors.control_start
-                && vectors.control_start + step.width <= SLOT_COUNT
-        }),
-        "the arms never overlap and stay inside the slots"
-    );
     assert!(vectors.steps.len() >= 3, "a ramp has at least three steps");
+    let studies: Vec<Study> = vectors
+        .steps
+        .iter()
+        .map(|step| vectors.parse_step_study(step.width).unwrap())
+        .collect();
     let mut counts = vec![(0_u32, 0_u32); vectors.steps.len()];
-    let mut failures = Vec::new();
+    let mut moved_ids = Vec::new();
 
     for index in 0..vectors.id_count {
         let id = render_id(&vectors.id_template, index).unwrap();
         let slot = compute_slot(&vectors.salt, &vectors.workspace_id, vectors.unit, &id);
-        let mut earlier: Option<Arm> = None;
-        for (step, count) in vectors.steps.iter().zip(&mut counts) {
-            let arm = vectors.arm_of(slot, step.width);
+        let mut earlier_arm: Option<&str> = None;
+        for (study, count) in studies.iter().zip(&mut counts) {
+            let arm = arm_name_of(study, slot);
             match arm {
-                Some(Arm::Treatment) => count.0 += 1,
-                Some(Arm::Control) => count.1 += 1,
+                Some(TREATMENT) => count.0 += 1,
+                Some(CONTROL) => count.1 += 1,
+                Some(other) => panic!("unexpected arm {other:?}"),
                 None => {}
             }
-            if earlier.is_some() && arm != earlier {
-                failures.push(format!(
-                    "{id}: was in {earlier:?} before width {} and is in {arm:?} after",
-                    step.width
-                ));
+            if earlier_arm.is_some() && arm != earlier_arm {
+                moved_ids.push(id.clone());
             }
-            earlier = arm;
+            earlier_arm = arm;
         }
     }
 
+    let mut failures = Vec::new();
     for (step, &(treatment, control)) in vectors.steps.iter().zip(&counts) {
         if (treatment, control) != (step.treatment_count, step.control_count) {
             failures.push(format!(
@@ -429,6 +467,13 @@ fn anti_shuffle_matches_the_vectors() {
             ));
         }
     }
+    if !moved_ids.is_empty() {
+        failures.push(format!(
+            "{} ids left or changed their arm as the ramp grew, e.g. {:?}",
+            moved_ids.len(),
+            &moved_ids[..moved_ids.len().min(MOVED_IDS_SHOWN)]
+        ));
+    }
 
-    fail_with("anti-shuffle checks", vectors.steps.len(), &failures);
+    fail_with("anti-shuffle checks", vectors.steps.len() + 1, &failures);
 }

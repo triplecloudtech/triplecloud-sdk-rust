@@ -6,7 +6,7 @@
 
 use std::borrow::Cow;
 
-use crate::document::{StudyFallback, StudyUnit};
+use crate::document::{Study, StudyFallback, StudyUnit};
 
 /// The facts about one request that a study can hash. Every field is optional; an absent field and
 /// the empty string both mean the context lacks it.
@@ -19,12 +19,12 @@ pub struct RequestContext<'a> {
     call_sequence: Option<u32>,
 }
 
-/// An empty string counts as missing, so it never reaches the hash.
-fn present(id: &str) -> Option<&str> {
-    (!id.is_empty()).then_some(id)
-}
-
 impl<'a> RequestContext<'a> {
+    /// An empty string counts as missing, so it never reaches the hash.
+    fn drop_empty_id(id: &str) -> Option<&str> {
+        (!id.is_empty()).then_some(id)
+    }
+
     /// A context that knows nothing.
     pub const fn new() -> Self {
         Self {
@@ -39,28 +39,28 @@ impl<'a> RequestContext<'a> {
     /// Sets the end user id. The empty string leaves it missing.
     #[must_use]
     pub fn with_end_user_id(mut self, end_user_id: &'a str) -> Self {
-        self.end_user_id = present(end_user_id);
+        self.end_user_id = Self::drop_empty_id(end_user_id);
         self
     }
 
     /// Sets the end user org id. The empty string leaves it missing.
     #[must_use]
     pub fn with_end_user_org_id(mut self, end_user_org_id: &'a str) -> Self {
-        self.end_user_org_id = present(end_user_org_id);
+        self.end_user_org_id = Self::drop_empty_id(end_user_org_id);
         self
     }
 
     /// Sets the session id. The empty string leaves it missing.
     #[must_use]
     pub fn with_session_id(mut self, session_id: &'a str) -> Self {
-        self.session_id = present(session_id);
+        self.session_id = Self::drop_empty_id(session_id);
         self
     }
 
     /// Sets the trace id. The empty string leaves it missing.
     #[must_use]
     pub fn with_trace_id(mut self, trace_id: &'a str) -> Self {
-        self.trace_id = present(trace_id);
+        self.trace_id = Self::drop_empty_id(trace_id);
         self
     }
 
@@ -113,16 +113,13 @@ impl<'a> RequestContext<'a> {
         }
     }
 
-    /// The unit a study hashes for this request. `Exclude` tries only `unit`; `Chain` tries its
-    /// units in order, so the unit returned may differ from `unit`. `None` when no tried unit is
-    /// present: the request is left out of the study.
-    pub fn select_unit(
-        &self,
-        unit: StudyUnit,
-        fallback: &StudyFallback,
-    ) -> Option<SelectedUnit<'a>> {
-        let candidates: &[StudyUnit] = match fallback {
-            StudyFallback::Exclude => &[unit],
+    /// The unit `study` hashes for this request. `Exclude` tries only the study's unit; `Chain`
+    /// tries its units in order, so the unit returned may be a later one than the study's own.
+    /// `None` when no tried unit is present: the request is left out of the study.
+    pub fn select_unit(&self, study: &Study) -> Option<SelectedUnit<'a>> {
+        let own_unit = [study.unit()];
+        let candidates: &[StudyUnit] = match study.fallback() {
+            StudyFallback::Exclude => &own_unit,
             StudyFallback::Chain(units) => units,
         };
         candidates.iter().find_map(|&candidate| {
@@ -156,9 +153,22 @@ impl SelectedUnit<'_> {
 #[cfg(test)]
 mod tests {
     use super::RequestContext;
-    use crate::document::{StudyFallback, StudyUnit};
+    use crate::document::{ConfigDocument, Study, StudyUnit};
 
-    fn full() -> RequestContext<'static> {
+    /// The one study of a document that has the given unit and fallback (JSON text).
+    fn parse_study(unit: &str, fallback: &str) -> Study {
+        let document = format!(
+            r#"{{"parameters": {{}}, "studies": [{{"name": "s", "unit": "{unit}", "layer": "l",
+            "salt": "x", "fallback": {fallback},
+            "arms": [{{"name": "a", "slots": [0, 10], "parameters": {{}}}}]}}]}}"#
+        );
+        ConfigDocument::parse(document.as_bytes())
+            .unwrap()
+            .studies()[0]
+            .clone()
+    }
+
+    fn build_full_context() -> RequestContext<'static> {
         RequestContext::new()
             .with_end_user_id("u1")
             .with_end_user_org_id("o1")
@@ -177,7 +187,11 @@ mod tests {
             (StudyUnit::LlmRequest, "t1/7"),
         ];
         for (unit, expected) in cases {
-            assert_eq!(full().unit_id(unit).as_deref(), Some(expected), "{unit:?}");
+            assert_eq!(
+                build_full_context().unit_id(unit).as_deref(),
+                Some(expected),
+                "{unit:?}"
+            );
         }
     }
 
@@ -239,38 +253,33 @@ mod tests {
 
     #[test]
     fn exclude_tries_only_the_study_unit() {
-        let present = RequestContext::new().with_session_id("s1");
-        let selected = present
-            .select_unit(StudyUnit::Session, &StudyFallback::Exclude)
-            .unwrap();
+        let study = parse_study("session", r#"{"exclude": true}"#);
+        let session_context = RequestContext::new().with_session_id("s1");
+        let selected = session_context.select_unit(&study).unwrap();
         assert_eq!((selected.unit(), selected.id()), (StudyUnit::Session, "s1"));
 
         let others_only = RequestContext::new()
             .with_end_user_id("u1")
             .with_trace_id("t1");
-        assert_eq!(
-            others_only.select_unit(StudyUnit::Session, &StudyFallback::Exclude),
-            None
-        );
+        assert_eq!(others_only.select_unit(&study), None);
     }
 
     #[test]
     fn a_chain_takes_the_first_unit_in_its_own_order() {
-        let chain = StudyFallback::Chain(vec![
-            StudyUnit::Session,
-            StudyUnit::EndUser,
-            StudyUnit::Trace,
-        ]);
+        let study = parse_study("session", r#"{"chain": ["session", "end_user", "trace"]}"#);
         let select = |context: RequestContext<'_>| {
             context
-                .select_unit(StudyUnit::Session, &chain)
+                .select_unit(&study)
                 .map(|selected| (selected.unit(), selected.id().to_owned()))
         };
         let end_user_and_trace = RequestContext::new()
             .with_end_user_id("u1")
             .with_trace_id("t1");
 
-        assert_eq!(select(full()), Some((StudyUnit::Session, "s1".to_owned())));
+        assert_eq!(
+            select(build_full_context()),
+            Some((StudyUnit::Session, "s1".to_owned()))
+        );
         assert_eq!(
             select(end_user_and_trace),
             Some((StudyUnit::EndUser, "u1".to_owned()))
@@ -288,27 +297,22 @@ mod tests {
 
     #[test]
     fn a_chain_skips_an_empty_end_user_id() {
-        let chain = StudyFallback::Chain(vec![StudyUnit::EndUser, StudyUnit::Session]);
+        let study = parse_study("end_user", r#"{"chain": ["end_user", "session"]}"#);
         let context = RequestContext::new()
             .with_end_user_id("")
             .with_session_id("s1");
-        let selected = context.select_unit(StudyUnit::EndUser, &chain).unwrap();
+        let selected = context.select_unit(&study).unwrap();
         assert_eq!((selected.unit(), selected.id()), (StudyUnit::Session, "s1"));
     }
 
     #[test]
     fn a_chain_falls_through_an_llm_request_missing_a_part() {
-        let chain = StudyFallback::Chain(vec![StudyUnit::LlmRequest, StudyUnit::Trace]);
+        let study = parse_study("llm_request", r#"{"chain": ["llm_request", "trace"]}"#);
         let trace_only = RequestContext::new().with_trace_id("t1");
-        let selected = trace_only
-            .select_unit(StudyUnit::LlmRequest, &chain)
-            .unwrap();
+        let selected = trace_only.select_unit(&study).unwrap();
         assert_eq!((selected.unit(), selected.id()), (StudyUnit::Trace, "t1"));
 
         let sequence_only = RequestContext::new().with_call_sequence(3);
-        assert_eq!(
-            sequence_only.select_unit(StudyUnit::LlmRequest, &chain),
-            None
-        );
+        assert_eq!(sequence_only.select_unit(&study), None);
     }
 }
