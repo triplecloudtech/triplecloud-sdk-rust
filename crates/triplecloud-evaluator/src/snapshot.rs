@@ -275,9 +275,11 @@ impl Snapshot {
     /// Each name is resolved as [`Self::resolve`] does, with the context's end user org id, and
     /// answered in request order, a repeated name each time. A config not in the bundle or served
     /// an invalid document does not stop the others. In a resolved document every study is
-    /// evaluated in document order: a study whose layer already holds an arm is skipped unhashed;
-    /// otherwise the unit the context offers it is hashed with the bundle's workspace id, the arm
-    /// owning the slot assigns the request, and its parameters are laid over the document's.
+    /// evaluated in document order. A study whose layer is taken, by the rule of
+    /// [`AssignmentReason::LayerTaken`](crate::evaluation::AssignmentReason::LayerTaken), is
+    /// skipped unhashed; otherwise the unit the context offers it is hashed with the bundle's
+    /// workspace id, the arm owning the slot assigns the request, and its parameters are laid over
+    /// the document's.
     ///
     /// With a `ticket` input and a context that has a session id, the studies of a session-,
     /// end user- or end user org-unit keep what the session ticket holds for them, and the

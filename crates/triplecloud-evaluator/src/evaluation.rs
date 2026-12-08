@@ -445,11 +445,16 @@ pub enum AssignmentReason {
     NoArm,
     /// The request has no unit the study can use, so nothing was hashed. The layer stays free.
     UnitMissing,
-    /// An earlier study of the same layer took it (it holds an arm, or is
-    /// [`AssignmentReason::ArmGone`]), or, for a study the session ticket does not hold, the
-    /// ticket holds an arm in another study of the layer. The study is not evaluated: nothing is
-    /// hashed, whatever the slot would have been, and a ticket entry it has stays as it was. A
-    /// study first evaluated so is recorded in the ticket with no unit and no arm.
+    /// The study's layer is taken, so the study is not evaluated. A layer is taken in two ways:
+    /// - a study earlier in the same config answer took it, being [`AssignmentReason::Assigned`],
+    ///   [`AssignmentReason::FromTicket`] with an arm, or [`AssignmentReason::ArmGone`];
+    /// - for a study the session ticket does not hold, the ticket holds an arm in another study of
+    ///   the layer in this document, before or after it, whether the document still has that arm
+    ///   or not.
+    ///
+    /// Nothing is hashed, whatever the slot would have been, and a ticket entry the study has
+    /// stays as it was. A frozen study first evaluated so is recorded in the ticket with no unit
+    /// and no arm.
     LayerTaken,
     /// The session ticket holds the study: the request keeps the unit and the arm it recorded,
     /// with the arm's parameters as the document now states them, or no arm when it recorded none.
