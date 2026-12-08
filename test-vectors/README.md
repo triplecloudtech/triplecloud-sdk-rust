@@ -11,6 +11,7 @@ in this repository first, then in every port.
 | `uniformity.json` | Generated ids of every unit type spread evenly over the slots. |
 | `anti_shuffle.json` | Ramping an arm's slot range keeps every unit already in an arm in it. |
 | `evaluate/studies.json` | Evaluating the configs a request names: versions, overrides and, per study, the unit, arm and reason. |
+| `evaluate/tickets.json` | The session ticket: its exact bytes, its verification, and evaluating a session from it. |
 
 Later stories add files beside these; each file states its own format here.
 
@@ -245,3 +246,86 @@ each with all of these keys:
 
 Only `assigned` takes a layer: `no_arm` and `unit_missing` leave it free for a later study.
 `layer_taken` does not depend on where the study's own unit would have landed.
+
+## `evaluate/tickets.json`
+
+`evaluate/tickets.json` pins the session ticket: the exact string an evaluation issues, which
+tickets it rejects, and what a session keeps from one. The Rust runner is
+`crates/triplecloud-evaluator/tests/evaluate_vectors.rs`. The expected values were produced by an
+independent implementation (Python `hmac`, `hashlib`, `base64`), never by the crate.
+
+Top-level keys: `ticket_key_hex`, the 32-byte key every case signs and verifies with, as
+hexadecimal; `bundles`, encoded as in [`resolve.json`](#bundles); and `cases`.
+
+### Ticket cases
+
+Each case has `name`, `bundle`, `configs` and `context` as an [evaluate case](#cases), at most one
+of these, and `expect`:
+
+- `ticket`: the ticket the session holds, used verbatim, malformed or not.
+- `ticket_from`: the name of an earlier case whose `expect.ticket` the session holds. That case
+  must expect a ticket.
+
+With neither, the session holds no ticket. Every case passes the key; an evaluation without a key
+is an `evaluate/studies.json` case, which issues no ticket and rejects none.
+
+`expect` has `configs`, the entries an evaluate case's `expect` holds; `ticket`, the exact string
+issued or `null`; and `is_ticket_rejected`.
+
+### The ticket
+
+Frozen studies: unit `session`, `end_user` or `end_user_org` (the study's own unit, whatever its
+chain hashed). `trace` and `llm_request` studies are always evaluated by hash and never enter a
+ticket.
+
+`str(x)` = UTF-8 byte length as `u32` big-endian, then the bytes.
+
+```
+payload = 0x01                                  (format version)
+        ‖ str(workspace_id) ‖ str(environment) ‖ str(session_id)
+        ‖ serial                               (u64 big-endian: the bundle that started the session)
+        ‖ entry count                          (u32 big-endian)
+        ‖ entries, sorted by (config name bytes, study name bytes), no repeats; each:
+            str(config_name) ‖ str(study_name)
+            ‖ str(unit wire name, or "" when no unit was hashed)
+            ‖ 0x00 (no arm) | 0x01 ‖ str(arm_name)
+tag     = HMAC-SHA256(key, b"triplecloud.evaluator.v1.ticket\0" ‖ payload)
+ticket  = base64url without padding (payload ‖ tag)
+```
+
+The sort compares UTF-8 bytes, not UTF-16 code units: `entries are sorted by UTF-8 bytes` has two
+study names that sort the other way in UTF-16. A key is at least 32 bytes.
+
+**Verification**, in this order: base64url decodes (no padding, and the unused bits of the last
+character are zero), length ≥ 32 for the tag, tag verifies in constant time, then the payload
+parses strictly (version 1, no trailing bytes, valid UTF-8, known unit names, flag 0/1, entries
+strictly sorted), then workspace, environment and session id equal the bundle's and the context's.
+Any failure: the ticket is ignored, `is_ticket_rejected` is true, and every study is evaluated by
+hash. The empty string is a ticket like any other and is rejected. A ticket with a context that
+has no `session_id` is rejected, and none is issued.
+
+**Evaluating with a ticket.** Each config answer takes its studies in document order, reading the
+ticket the call was given. A study holds its layer when it is `assigned`, or `from_ticket` with an
+arm.
+
+1. A frozen study the ticket lists, by config name and study name, keeps the recorded unit:
+   - with no arm recorded, it is `from_ticket` with arm `null`;
+   - with an arm recorded, when an earlier study of this answer holds the layer, it is
+     `layer_taken` with unit and arm `null` (only a ticket holding arms in two studies of one
+     layer leads here);
+   - with an arm the study still has, it is `from_ticket` with that arm, whose current
+     `parameters` are laid over the document's like an assigned arm's;
+   - with an arm the study no longer has, it is `arm_gone` with arm `null` and adds nothing.
+
+   The entry stays as it was.
+2. Any other study is `layer_taken`, before anything else, when an earlier study of this answer
+   holds the layer, or when the ticket holds an arm in another study of the same layer of this
+   document, whether the document still has that arm or not. Otherwise it is evaluated as an
+   evaluate case evaluates it.
+
+**Issuing**, only when the context has a `session_id`: the ticket issued holds every entry of the
+accepted ticket, configs not evaluated in this call, invalid or not in the bundle included, plus
+one entry per frozen study the accepted ticket does not list: the unit hashed or none, and the arm
+or none. A `layer_taken` or `unit_missing` study is recorded with no unit and no arm. A config
+answered twice is recorded once; both answers read only the ticket the call was given. The serial
+is the accepted ticket's, else the bundle's. With no entry at all, `ticket` is `null`.

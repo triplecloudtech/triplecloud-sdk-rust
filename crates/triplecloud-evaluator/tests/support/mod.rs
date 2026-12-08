@@ -148,8 +148,9 @@ pub fn bundle_payload(
     bundle.to_payload()
 }
 
-/// A context field is absent or a value; `null` is refused, as `test-vectors/README.md` states.
-fn refuse_null<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+/// A field that is absent or a value; `null` is refused, as `test-vectors/README.md` states for a
+/// context field.
+pub fn refuse_null<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
 where
     D: Deserializer<'de>,
     T: Deserialize<'de>,
