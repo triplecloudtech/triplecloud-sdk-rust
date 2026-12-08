@@ -50,14 +50,13 @@ impl<'s> ConfigDecision<'s> {
         workspace_id: &str,
         context: &RequestContext<'_>,
     ) -> Self {
-        let outcome =
-            match resolution {
-                Resolution::NotInBundle => ConfigOutcome::NotInBundle,
-                Resolution::Invalid(invalid) => ConfigOutcome::InvalidDocument(invalid),
-                Resolution::Resolved(resolved) => ConfigOutcome::Evaluated(
-                    EvaluatedConfig::evaluate(&resolved, workspace_id, context),
-                ),
-            };
+        let outcome = match resolution {
+            Resolution::NotInBundle => ConfigOutcome::NotInBundle,
+            Resolution::Invalid(invalid) => ConfigOutcome::InvalidDocument(invalid),
+            Resolution::Resolved(resolved) => ConfigOutcome::Evaluated(
+                EvaluatedConfig::from_resolved(&resolved, workspace_id, context),
+            ),
+        };
         Self {
             name: name.to_owned(),
             outcome,
@@ -97,7 +96,8 @@ pub struct EvaluatedConfig<'s> {
 }
 
 impl<'s> EvaluatedConfig<'s> {
-    fn evaluate(
+    /// Evaluates every study of the `resolved` document, in document order.
+    fn from_resolved(
         resolved: &ResolvedConfig<'s>,
         workspace_id: &str,
         context: &RequestContext<'_>,
@@ -113,7 +113,8 @@ impl<'s> EvaluatedConfig<'s> {
             .studies()
             .iter()
             .map(|study| {
-                let decision = StudyDecision::evaluate(study, workspace_id, context, &taken_layers);
+                let decision =
+                    StudyDecision::from_study(study, workspace_id, context, &taken_layers);
                 if let Some(arm) = decision.arm {
                     taken_layers.insert(study.layer());
                     overrides.extend(
@@ -165,8 +166,9 @@ pub struct StudyDecision<'s> {
 }
 
 impl<'s> StudyDecision<'s> {
-    /// `taken_layers` are the layers holding an arm assigned earlier in this request.
-    fn evaluate(
+    /// Evaluates `study` for the request; `taken_layers` are the layers of its document holding an
+    /// arm assigned earlier in this request.
+    fn from_study(
         study: &'s Study,
         workspace_id: &str,
         context: &RequestContext<'_>,
@@ -321,11 +323,18 @@ mod tests {
         snapshot.evaluate(&[name], context)
     }
 
+    /// The config of a decision for one name, which must be evaluated.
     fn evaluated<'d, 's>(decision: &'d Decision<'s>) -> &'d EvaluatedConfig<'s> {
         assert_eq!(decision.configs().len(), 1);
-        match decision.configs()[0].outcome() {
+        evaluated_at(decision, 0)
+    }
+
+    fn evaluated_at<'d, 's>(decision: &'d Decision<'s>, index: usize) -> &'d EvaluatedConfig<'s> {
+        match decision.configs()[index].outcome() {
             ConfigOutcome::Evaluated(evaluated) => evaluated,
-            other => panic!("expected an evaluated config, got {other:?}"),
+            outcome @ (ConfigOutcome::NotInBundle | ConfigOutcome::InvalidDocument(_)) => {
+                panic!("expected an evaluated config, got {outcome:?}")
+            }
         }
     }
 
@@ -625,6 +634,61 @@ mod tests {
                 "{context:?}"
             );
             assert_eq!(override_texts(config), vec![("p", "1")], "{context:?}");
+        }
+    }
+
+    #[test]
+    fn a_missing_unit_leaves_the_layer_free() {
+        let snapshot = layer_with_diverging_chains();
+        // `first` offers neither a session nor an end user; t1 lands in `second`'s arm.
+        let context = RequestContext::new().with_trace_id("t1");
+
+        let decision = evaluate_one(&snapshot, "c", &context);
+
+        let config = evaluated(&decision);
+        assert_eq!(
+            study_rows(config),
+            vec![
+                ("first", "l", None, None, AssignmentReason::UnitMissing),
+                (
+                    "second",
+                    "l",
+                    Some(StudyUnit::Trace),
+                    Some("b"),
+                    AssignmentReason::Assigned
+                ),
+            ]
+        );
+        assert_eq!(override_texts(config), vec![("p", "2"), ("q", "2")]);
+    }
+
+    #[test]
+    fn taken_layers_are_tracked_per_config_answer() {
+        let snapshot = layer_with_diverging_chains();
+        let context = RequestContext::new()
+            .with_end_user_id("u1")
+            .with_trace_id("t1");
+
+        let decision = snapshot.evaluate(&["c", "c"], &context);
+
+        assert_eq!(decision.configs().len(), 2);
+        for index in 0..2 {
+            let config = evaluated_at(&decision, index);
+            assert_eq!(
+                study_rows(config),
+                vec![
+                    (
+                        "first",
+                        "l",
+                        Some(StudyUnit::EndUser),
+                        Some("a"),
+                        AssignmentReason::Assigned
+                    ),
+                    ("second", "l", None, None, AssignmentReason::LayerTaken),
+                ],
+                "answer {index}"
+            );
+            assert_eq!(override_texts(config), vec![("p", "1")], "answer {index}");
         }
     }
 

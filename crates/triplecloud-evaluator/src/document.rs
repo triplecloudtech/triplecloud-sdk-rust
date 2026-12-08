@@ -138,9 +138,11 @@ impl ConfigDocument {
     /// slots outside `0 <= start < end <= SLOT_COUNT`, an empty study name, layer, salt or arm name,
     /// a repeated study name, and a repeated arm name within a study.
     ///
-    /// A document of that shape is then refused when it breaks a layer rule; only the first broken
-    /// rule is reported, in the control plane's rule order: studies of a layer share a unit
-    /// ([`DocumentError::MixedUnitsInLayer`]), arms of a study do not overlap
+    /// Only the first problem is reported. The shape is checked first, so a repeated arm name or
+    /// slots out of range are reported before any layer rule, although the control plane files
+    /// them under its rule 6. A document of that shape is then refused when it breaks a layer rule,
+    /// the first broken one in the control plane's order of those rules (4, 6, 7, 8, 9): studies of
+    /// a layer share a unit ([`DocumentError::MixedUnitsInLayer`]), arms of a study do not overlap
     /// ([`DocumentError::OverlappingArms`]), studies of a layer share a salt
     /// ([`DocumentError::MixedSaltsInLayer`]), arms of different studies of a layer do not overlap
     /// ([`DocumentError::OverlappingArmsInLayer`]), and a parameter is overridden from one layer
@@ -177,7 +179,7 @@ impl ConfigDocument {
                 pointer: format!("/studies/{index}/unit"),
             });
         }
-        let mut arms = PlacedArm::collect(studies);
+        let mut arms = PlacedArm::place_arms(studies);
         if let Some(position) = PlacedArm::find_first_overlap(&mut arms, |arm| arm.study_index) {
             return Err(DocumentError::OverlappingArms {
                 pointer: position.slots_pointer(),
@@ -497,7 +499,8 @@ struct PlacedArm<'a> {
 }
 
 impl<'a> PlacedArm<'a> {
-    fn collect(studies: &'a [Study]) -> Vec<Self> {
+    /// Every arm of `studies`, in document order.
+    fn place_arms(studies: &'a [Study]) -> Vec<Self> {
         let arm_count = studies.iter().map(|study| study.arms.len()).sum();
         let mut arms = Vec::with_capacity(arm_count);
         for (study_index, study) in studies.iter().enumerate() {

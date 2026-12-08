@@ -942,6 +942,108 @@
       ]
     },
     {
+      "name": "a missing unit leaves the layer free",
+      "bundle": "studies",
+      "configs": [
+        "layered"
+      ],
+      "context": {
+        "trace_id": "trace-3"
+      },
+      "expect": [
+        {
+          "name": "layered",
+          "outcome": "evaluated",
+          "version_id": "layered-live",
+          "is_pinned": false,
+          "overrides": {
+            "p": 2,
+            "q": 2
+          },
+          "studies": [
+            {
+              "study": "first",
+              "layer": "shared",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            },
+            {
+              "study": "second",
+              "layer": "shared",
+              "unit": "trace",
+              "arm": "b",
+              "reason": "assigned"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "taken layers are tracked per config answer",
+      "bundle": "studies",
+      "configs": [
+        "layered",
+        "layered"
+      ],
+      "context": {
+        "end_user_id": "user-1",
+        "trace_id": "trace-3"
+      },
+      "expect": [
+        {
+          "name": "layered",
+          "outcome": "evaluated",
+          "version_id": "layered-live",
+          "is_pinned": false,
+          "overrides": {
+            "p": 1
+          },
+          "studies": [
+            {
+              "study": "first",
+              "layer": "shared",
+              "unit": "end_user",
+              "arm": "a",
+              "reason": "assigned"
+            },
+            {
+              "study": "second",
+              "layer": "shared",
+              "unit": null,
+              "arm": null,
+              "reason": "layer_taken"
+            }
+          ]
+        },
+        {
+          "name": "layered",
+          "outcome": "evaluated",
+          "version_id": "layered-live",
+          "is_pinned": false,
+          "overrides": {
+            "p": 1
+          },
+          "studies": [
+            {
+              "study": "first",
+              "layer": "shared",
+              "unit": "end_user",
+              "arm": "a",
+              "reason": "assigned"
+            },
+            {
+              "study": "second",
+              "layer": "shared",
+              "unit": null,
+              "arm": null,
+              "reason": "layer_taken"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "a slot in no arm leaves the layer free",
       "bundle": "studies",
       "configs": [

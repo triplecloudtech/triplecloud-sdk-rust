@@ -219,7 +219,8 @@ A port evaluates each name as follows:
    unit is neither selected nor hashed. Otherwise select its unit as a unit case does. With no
    unit, the study is `unit_missing`. Otherwise compute the slot of the study's `salt`, the
    bundle's `workspace_id`, the unit selected and its id. No arm owning the slot is `no_arm`; else
-   the study is `assigned` the arm that owns it.
+   the study is `assigned` the arm that owns it. Taken layers are tracked per config answer: a
+   repeated name or another config starts with every layer free.
 3. The overrides are the document's `parameters` with the `parameters` of every assigned arm laid
    over them. The layer rules make the order irrelevant.
 

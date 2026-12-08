@@ -82,8 +82,10 @@ where
 struct StudyExpectation {
     study: String,
     layer: String,
+    // A plain string, compared with the wire name of the unit served, so the expectation is not
+    // read through the crate's own parser.
     #[serde(deserialize_with = "require_nullable")]
-    unit: Option<StudyUnit>,
+    unit: Option<String>,
     #[serde(deserialize_with = "require_nullable")]
     arm: Option<String>,
     reason: String,
@@ -94,7 +96,7 @@ impl StudyExpectation {
         let expected = (
             self.study.as_str(),
             self.layer.as_str(),
-            self.unit.map(StudyUnit::as_str),
+            self.unit.as_deref(),
             self.arm.as_deref(),
             self.reason.as_str(),
         );
