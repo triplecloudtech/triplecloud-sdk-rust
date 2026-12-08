@@ -345,6 +345,16 @@ pub enum StudyUnit {
 }
 
 impl StudyUnit {
+    /// Whether a study of this unit keeps what it gave a session for the whole session, through
+    /// the session ticket. A trace or an LLM call ends inside one session, so its own unit already
+    /// bounds it.
+    pub(crate) const fn is_frozen_for_session(self) -> bool {
+        match self {
+            Self::Session | Self::EndUser | Self::EndUserOrg => true,
+            Self::Trace | Self::LlmRequest => false,
+        }
+    }
+
     /// The name of the unit on the wire.
     pub const fn as_str(self) -> &'static str {
         match self {

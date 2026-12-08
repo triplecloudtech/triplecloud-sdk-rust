@@ -64,6 +64,39 @@ impl TicketKey {
     }
 }
 
+/// The session ticket side of one evaluation call: the key that verifies and signs tickets, and
+/// the ticket the session holds, if it holds one.
+#[derive(Debug, Clone, Copy)]
+pub struct TicketInput<'a> {
+    key: &'a TicketKey,
+    ticket: Option<&'a str>,
+}
+
+impl<'a> TicketInput<'a> {
+    /// The input of a session that holds no ticket yet.
+    pub const fn new(key: &'a TicketKey) -> Self {
+        Self { key, ticket: None }
+    }
+
+    /// Sets the ticket the session holds, as the text a previous decision returned. Every string
+    /// given is verified, the empty string included.
+    #[must_use]
+    pub const fn with_ticket(mut self, ticket: &'a str) -> Self {
+        self.ticket = Some(ticket);
+        self
+    }
+
+    /// The key that verifies and signs tickets.
+    pub const fn key(&self) -> &'a TicketKey {
+        self.key
+    }
+
+    /// The ticket the session holds, if any.
+    pub const fn ticket(&self) -> Option<&'a str> {
+        self.ticket
+    }
+}
+
 /// Why bytes were refused as a [`TicketKey`].
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum TicketKeyError {
@@ -214,11 +247,24 @@ impl SessionTicket {
         }
     }
 
+    /// Records every entry of `other`, as [`Self::record`] does each.
+    pub(crate) fn record_all(&mut self, other: Self) {
+        for (config, entry_by_study) in other.entry_by_study_by_config {
+            let held_entry_by_study = self.entry_by_study_by_config.entry(config).or_default();
+            for (study, entry) in entry_by_study {
+                held_entry_by_study.entry(study).or_insert(entry);
+            }
+        }
+    }
+
+    /// Whether the ticket holds no entry.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.entry_by_study_by_config
+            .values()
+            .all(BTreeMap::is_empty)
+    }
+
     /// Whether the ticket is bound to this workspace, environment and session, byte for byte.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the evaluation uses it from DEV-161 Task 2")
-    )]
     pub(crate) fn is_bound_to(
         &self,
         workspace_id: &str,
@@ -231,10 +277,6 @@ impl SessionTicket {
     }
 
     /// The ticket as text, signed with `key`.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the evaluation uses it from DEV-161 Task 2")
-    )]
     pub(crate) fn encode(&self, key: &TicketKey) -> String {
         let mut bytes = self.to_payload();
         let tag = key.sign(&bytes).finalize().into_bytes();

@@ -227,7 +227,7 @@ fn check_case(vectors: &EvaluateFile, case: &EvaluateCase) -> Result<(), String>
     let snapshot = Snapshot::from_payload(&payload)
         .map_err(|error| format!("the bundle was refused: {error}"))?;
     let config_names: Vec<&str> = case.configs.iter().map(String::as_str).collect();
-    let decision = snapshot.evaluate(&config_names, &case.context.to_request_context());
+    let decision = snapshot.evaluate(&config_names, &case.context.to_request_context(), None);
     if decision.configs().len() != case.expect.len() {
         return Err(format!(
             "expected {} config decisions, got {}",

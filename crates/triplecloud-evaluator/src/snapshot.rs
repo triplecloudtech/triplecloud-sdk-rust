@@ -11,7 +11,8 @@ use crate::{
     IMPLEMENTED_FEATURE_LEVEL,
     context::RequestContext,
     document::{ConfigDocument, DocumentError},
-    evaluation::{ConfigDecision, Decision},
+    evaluation::{ConfigDecision, Decision, TicketExchange},
+    ticket::TicketInput,
     wire::{BundlePayload, ConfigOverrides, PinnedOverrides},
 };
 
@@ -274,22 +275,38 @@ impl Snapshot {
     /// Each name is resolved as [`Self::resolve`] does, with the context's end user org id, and
     /// answered in request order, a repeated name each time. A config not in the bundle or served
     /// an invalid document does not stop the others. In a resolved document every study is
-    /// evaluated in document order: a study whose layer already holds an assigned arm is skipped
-    /// unhashed; otherwise the unit the context offers it is hashed with the bundle's workspace id,
-    /// the arm owning the slot assigns the request, and its parameters are laid over the document's.
+    /// evaluated in document order: a study whose layer already holds an arm is skipped unhashed;
+    /// otherwise the unit the context offers it is hashed with the bundle's workspace id, the arm
+    /// owning the slot assigns the request, and its parameters are laid over the document's.
+    ///
+    /// With a `ticket` input and a context that has a session id, the studies of a session-,
+    /// end user- or end user org-unit keep what the session ticket holds for them, and the
+    /// decision carries the ticket for the session to hold next. A ticket that does not verify,
+    /// is bound to another workspace, environment or session, or comes with a context that has no
+    /// session id is ignored and reported in [`Decision::is_ticket_rejected`].
     pub fn evaluate<'s>(
         &'s self,
         config_names: &[&str],
         context: &RequestContext<'_>,
+        ticket: Option<TicketInput<'_>>,
     ) -> Decision<'s> {
+        let mut exchange = TicketExchange::open(ticket, self, context.session_id());
         let configs = config_names
             .iter()
             .map(|&name| {
                 let resolution = self.resolve(name, context.end_user_org_id());
-                ConfigDecision::new(name, resolution, &self.workspace_id, context)
+                let decision = ConfigDecision::new(
+                    name,
+                    resolution,
+                    &self.workspace_id,
+                    context,
+                    exchange.accepted(),
+                );
+                exchange.record(&decision);
+                decision
             })
             .collect();
-        Decision::new(configs)
+        exchange.close(configs)
     }
 }
 
