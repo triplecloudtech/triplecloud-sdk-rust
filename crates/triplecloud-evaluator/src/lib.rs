@@ -11,6 +11,7 @@ pub mod context;
 pub mod document;
 pub mod evaluation;
 pub mod snapshot;
+pub mod ticket;
 pub mod wire;
 
 /// The SDK feature level this crate implements, on the scale of the control plane's

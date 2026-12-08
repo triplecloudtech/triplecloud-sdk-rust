@@ -26,6 +26,12 @@ serde_json = { version = "1", features = ["raw_value"] }
 thiserror  = "2"
 # SHA-256 of the slot hash (`bucketing`): pure Rust, no I/O, and the only hash the vectors pin.
 sha2       = "0.11"
+# HMAC-SHA256 tag of the session ticket (`ticket`). 0.13 is the line built on `digest` 0.11, the
+# one `sha2` 0.11 implements.
+hmac       = "0.13"
+# base64url text of the session ticket (`ticket`). The SIMD path is left out: it adds `unsafe` code
+# and buys nothing for a ticket of a few hundred bytes.
+base64     = { version = "0.23", default-features = false, features = ["alloc"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
