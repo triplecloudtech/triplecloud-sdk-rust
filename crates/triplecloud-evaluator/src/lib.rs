@@ -6,6 +6,7 @@
 //! every caller gets the same answer from the same bytes. The JSON test vectors under
 //! `test-vectors/` are the contract; this crate is one implementation of them.
 
+pub mod context;
 pub mod document;
 pub mod snapshot;
 pub mod wire;
