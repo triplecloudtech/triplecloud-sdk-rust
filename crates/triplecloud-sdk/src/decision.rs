@@ -101,6 +101,7 @@ pub struct ServedStudy {
     layer: String,
     unit: Option<StudyUnit>,
     arm: Option<String>,
+    arm_parameter_names: Vec<String>,
     reason: AssignmentReason,
 }
 
@@ -111,6 +112,7 @@ impl ServedStudy {
             layer: decision.layer().to_owned(),
             unit: decision.unit(),
             arm: decision.arm().map(str::to_owned),
+            arm_parameter_names: decision.arm_parameter_names().map(str::to_owned).collect(),
             reason: decision.reason(),
         }
     }
@@ -133,6 +135,14 @@ impl ServedStudy {
     /// The arm the call is in; `None` unless assigned or kept from the session ticket.
     pub fn arm(&self) -> Option<&str> {
         self.arm.as_deref()
+    }
+
+    /// Whether the arm the call is in overrides `parameter`.
+    pub fn overrides_parameter(&self, parameter: &str) -> bool {
+        // In name order: the evaluator gives them from the arm's sorted map.
+        self.arm_parameter_names
+            .binary_search_by(|name| name.as_str().cmp(parameter))
+            .is_ok()
     }
 
     /// Why the call is, or is not, in an arm.

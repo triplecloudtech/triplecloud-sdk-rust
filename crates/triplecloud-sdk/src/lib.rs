@@ -10,6 +10,7 @@ pub mod delivery;
 pub mod delta;
 pub mod parameters;
 pub mod runtime;
+pub mod telemetry;
 pub mod trace;
 pub mod verification;
 pub mod wire;

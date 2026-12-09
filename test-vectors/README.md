@@ -14,7 +14,7 @@ in this repository first, then in every port.
 | `evaluate/tickets.json` | The session ticket: its exact bytes, its verification, and evaluating a session from it. |
 | `verify/vectors.json` | Verifying a signed bundle: every check of the reference verifier, in order. |
 | `delta/vectors.json` | Rebuilding a signed bundle from a delta against the payload a replica holds. |
-| `runtime/units.json` | The unit ids the SDK runtime hands the evaluator: the trace id's text and the call sequence. |
+| `runtime/units.json` | The unit ids the SDK runtime hands the evaluator (the trace id's text and the call sequence), and the hashed unit of an exposure. |
 
 Later stories add files beside these; each file states its own format here.
 
@@ -359,7 +359,7 @@ Pins the canonical unit ids of the SDK runtime, which M2 hashes as given. The Ru
 implementation (Python `hashlib`), never by the crate.
 
 Top-level keys: `workspace_id`, `config`, `document` (the JSON document of `config` in a bundle of
-that workspace), `trace_id_bytes_cases`, `trace_id_hex_cases` and `call_cases`.
+that workspace), `trace_id_bytes_cases`, `trace_id_hex_cases`, `call_cases` and `exposure_cases`.
 
 - A `trace_id_bytes_cases` case has `name`, `bytes` (the 16 bytes of an OpenTelemetry trace id) and
   `expect`: `{"unit_id": ...}`, the trace id as a unit id, or `"invalid"` for the all-zero id.
@@ -373,3 +373,7 @@ that workspace), `trace_id_bytes_cases`, `trace_id_hex_cases` and `call_cases`.
 A trace id is written as 32 lowercase hexadecimal digits, whatever case it arrived in. The calls
 of a trace are numbered from 0 in the order they begin, by every caller that joins the trace's
 scope.
+
+An `exposure_cases` case has `name`, `workspace_id`, `unit` (a unit's wire name), `unit_id` and
+`context_id`: the `feature_flag.context.id` of an exposure, the lowercase hex SHA-256 of the UTF-8
+text `<workspace_id>:<unit>:<unit_id>`.

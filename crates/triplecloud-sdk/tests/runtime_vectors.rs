@@ -1,5 +1,6 @@
-//! Runs `test-vectors/runtime/units.json`: the canonical trace id, and the call sequence a trace
-//! scope gives its calls, through to the arm of a study that hashes each call.
+//! Runs `test-vectors/runtime/units.json`: the canonical trace id, the call sequence a trace scope
+//! gives its calls through to the arm of a study that hashes each call, and the hashed unit of an
+//! exposure.
 
 // Every temperature compared is a JSON literal read back unchanged, so equality is exact.
 #![allow(clippy::float_cmp)]
@@ -14,6 +15,7 @@ use triplecloud_sdk::{
     delivery::{BundleDelivery, DeliveryOptions},
     parameters::Parameter,
     runtime::{Runtime, RuntimeOptions},
+    telemetry::exposure_context_id,
     trace::{TraceId, TraceIdError, TraceIdentity},
 };
 
@@ -30,6 +32,17 @@ struct Vectors {
     trace_id_bytes_cases: Vec<BytesCase>,
     trace_id_hex_cases: Vec<HexCase>,
     call_cases: Vec<CallCase>,
+    exposure_cases: Vec<ExposureCase>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ExposureCase {
+    name: String,
+    workspace_id: String,
+    unit: String,
+    unit_id: String,
+    context_id: String,
 }
 
 #[derive(Deserialize)]
@@ -166,5 +179,20 @@ async fn calls_of_a_trace_hash_the_unit_ids_the_vectors_say() {
             }
         }
     }
+    assert!(failures.is_empty(), "{failures:#?}");
+}
+
+#[test]
+fn exposures_hash_their_unit_as_the_vectors_say() {
+    let vectors = load();
+    assert!(!vectors.exposure_cases.is_empty());
+    let failures: Vec<_> = vectors
+        .exposure_cases
+        .iter()
+        .filter_map(|case| {
+            let actual = exposure_context_id(&case.workspace_id, &case.unit, &case.unit_id);
+            (actual != case.context_id).then(|| format!("{}: {actual}", case.name))
+        })
+        .collect();
     assert!(failures.is_empty(), "{failures:#?}");
 }

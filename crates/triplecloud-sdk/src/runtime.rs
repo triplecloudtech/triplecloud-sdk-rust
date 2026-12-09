@@ -3,20 +3,34 @@
 
 use std::{
     collections::HashMap,
+    fmt,
     sync::{Arc, Mutex, MutexGuard, Weak},
 };
 
+use opentelemetry::logs::Logger;
 use triplecloud_evaluator::ticket::{TICKET_KEY_MIN_LENGTH_BYTES, TicketKey, TicketKeyError};
 
 use crate::{
     delivery::BundleDelivery,
+    telemetry::{EvaluationLogger, EvaluationResult},
     trace::{TraceId, TraceIdentity, TraceScope},
 };
 
 /// How a runtime runs, past the delivery it is given.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct RuntimeOptions {
     ticket_key: Option<TicketKey>,
+    evaluation_logger: Option<Arc<dyn EvaluationLogger>>,
+}
+
+impl fmt::Debug for RuntimeOptions {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("RuntimeOptions")
+            .field("ticket_key", &self.ticket_key)
+            .field("has_evaluation_logger", &self.evaluation_logger.is_some())
+            .finish()
+    }
 }
 
 impl RuntimeOptions {
@@ -36,6 +50,17 @@ impl RuntimeOptions {
         self.ticket_key = Some(TicketKey::new(key)?);
         Ok(self)
     }
+
+    /// Emit evaluation results through `logger`, a logger of the customer's OpenTelemetry logger
+    /// provider. Without one, [`Runtime::record_evaluation`] records nothing.
+    #[must_use]
+    pub fn with_evaluation_logger<L>(mut self, logger: L) -> Self
+    where
+        L: Logger + Send + Sync + 'static,
+    {
+        self.evaluation_logger = Some(Arc::new(logger));
+        self
+    }
 }
 
 /// Why a runtime did not start.
@@ -52,6 +77,7 @@ pub enum RuntimeError {
 struct RuntimeShared {
     delivery: BundleDelivery,
     ticket_key: TicketKey,
+    evaluation_logger: Option<Arc<dyn EvaluationLogger>>,
     /// Weak, so a scope ends when the last caller drops it; [`TraceScope`]'s `Drop` removes its
     /// entry.
     scope_by_trace: Mutex<HashMap<TraceId, Weak<TraceScope>>>,
@@ -82,6 +108,7 @@ impl Runtime {
             shared: Arc::new(RuntimeShared {
                 delivery,
                 ticket_key,
+                evaluation_logger: options.evaluation_logger,
                 scope_by_trace: Mutex::new(HashMap::new()),
             }),
         })
@@ -90,6 +117,14 @@ impl Runtime {
     /// The delivery the runtime serves from.
     pub fn delivery(&self) -> &BundleDelivery {
         &self.shared.delivery
+    }
+
+    /// Emit `evaluation` as a `gen_ai.evaluation.result` log record tied to the current span. A
+    /// no-op without [`RuntimeOptions::with_evaluation_logger`]. The SDK only emits; M6 reads.
+    pub fn record_evaluation(&self, evaluation: &EvaluationResult) {
+        if let Some(logger) = &self.shared.evaluation_logger {
+            logger.emit_evaluation(evaluation);
+        }
     }
 
     pub(crate) fn ticket_key(&self) -> &TicketKey {

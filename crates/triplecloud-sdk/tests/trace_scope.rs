@@ -109,7 +109,7 @@ async fn poll_in(
 }
 
 /// The temperature the scope's next call is served, which must come from the bundle.
-fn temperature_of(scope: &TraceScope) -> f64 {
+fn temperature_of(scope: &Arc<TraceScope>) -> f64 {
     let read = scope.begin_call(CONFIG).unwrap().read(&temperature());
     assert_eq!(read.source, ValueSource::Override);
     read.value

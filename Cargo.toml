@@ -52,6 +52,8 @@ tokio = { version = "1", features = ["rt", "sync", "time", "fs"] }
 opentelemetry = { version = "0.33", default-features = false, features = ["trace", "logs"] }
 # The JSON Schema of declared parameters.
 schemars = "1"
+# The in-memory exporters that receive the runtime's spans and log records in its tests.
+opentelemetry_sdk = { version = "0.33", default-features = false, features = ["testing"] }
 # The stub delivery service of the runtime's tests.
 axum = "0.8"
 # The body of the stub's kill stream.

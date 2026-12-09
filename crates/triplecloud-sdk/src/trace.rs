@@ -11,21 +11,28 @@
 //! begin. `test-vectors/runtime/units.json` pins both.
 
 use std::{
+    collections::HashSet,
     fmt,
     sync::{Arc, Mutex, MutexGuard},
 };
 
 use opentelemetry::{
-    Context,
+    Context, KeyValue,
     baggage::{Baggage, BaggageExt},
 };
-use triplecloud_evaluator::{context::RequestContext, ticket::TicketInput};
+use triplecloud_evaluator::{
+    context::RequestContext, evaluation::AssignmentReason, ticket::TicketInput,
+};
 
 use crate::{
-    decision::ServedConfig,
+    decision::{ServedConfig, ServedStudy},
     delivery::HeldBundle,
-    parameters::{Parameter, ParameterValue},
+    parameters::{DefaultReason, Parameter, ParameterValue, ValueSource},
     runtime::Runtime,
+    telemetry::{
+        DEFAULTED_PARAMETER_EVENT, EXPOSURE_EVENT, PROVIDER_NAME, add_span_event, attributes,
+        exposure_context_id, set_span_attributes,
+    },
 };
 
 /// The W3C Baggage key the session ticket travels under.
@@ -204,6 +211,8 @@ struct ScopeState {
     is_killed: bool,
     next_call_sequence: u32,
     ticket: Option<String>,
+    /// The (config, study) pairs the trace has recorded an exposure for.
+    exposed: HashSet<(String, String)>,
 }
 
 /// The scope of one trace in this process. Get one from [`Runtime::join_trace`].
@@ -259,6 +268,7 @@ impl TraceScope {
                 is_killed: false,
                 next_call_sequence: 0,
                 ticket,
+                exposed: HashSet::new(),
             }),
         }
     }
@@ -294,7 +304,7 @@ impl TraceScope {
     /// # Errors
     ///
     /// [`CallRefusal`] when the call may not begin.
-    pub fn begin_call(&self, config: &str) -> Result<CallDecision, CallRefusal> {
+    pub fn begin_call(self: &Arc<Self>, config: &str) -> Result<CallDecision, CallRefusal> {
         let mut state = self.lock_state();
         let call_sequence = state.next_call_sequence;
         state.next_call_sequence = call_sequence
@@ -303,6 +313,7 @@ impl TraceScope {
         self.take_critical_kill(&mut state);
         let Some(held) = state.held.clone() else {
             return Ok(CallDecision {
+                scope: Arc::clone(self),
                 config: config.to_owned(),
                 call_sequence,
                 held: None,
@@ -328,6 +339,7 @@ impl TraceScope {
             state.ticket = Some(issued.to_owned());
         }
         Ok(CallDecision {
+            scope: Arc::clone(self),
             config: config.to_owned(),
             call_sequence,
             served,
@@ -338,8 +350,17 @@ impl TraceScope {
     }
 
     /// `context` with the session ticket in its Baggage under [`TICKET_BAGGAGE_KEY`], for the
-    /// calls the trace makes to sub-agents.
+    /// calls the trace makes to sub-agents. A ticket that does not fit is recorded on the current
+    /// span as `tc.ticket.propagated = false`.
     pub fn context_with_ticket(&self, context: &Context) -> (Context, TicketPropagation) {
+        let propagated = self.propagate_ticket(context);
+        if propagated.1 == TicketPropagation::TooLarge {
+            set_span_attributes([KeyValue::new(attributes::TICKET_PROPAGATED, false)]);
+        }
+        propagated
+    }
+
+    fn propagate_ticket(&self, context: &Context) -> (Context, TicketPropagation) {
         let Some(ticket) = self.ticket() else {
             return (context.clone(), TicketPropagation::NoTicket);
         };
@@ -373,6 +394,58 @@ impl TraceScope {
             state.held = delivery.held();
             state.is_killed = true;
         }
+    }
+
+    /// Record the exposure of `study` of `config` unless the trace already has. The hashed unit
+    /// is left out when the call does not know the unit's id: a ticket can keep a unit the call
+    /// was not given.
+    fn expose(&self, call: &CallDecision, study: &ServedStudy) {
+        let (Some(arm), Some(unit), Some(held)) = (study.arm(), study.unit(), call.held.as_ref())
+        else {
+            return;
+        };
+        let is_new = self
+            .lock_state()
+            .exposed
+            .insert((call.config.clone(), study.study().to_owned()));
+        if !is_new {
+            return;
+        }
+        let snapshot = held.snapshot();
+        let mut event = vec![
+            KeyValue::new(
+                attributes::FEATURE_FLAG_KEY,
+                format!("{}/{}", call.config, study.study()),
+            ),
+            KeyValue::new(attributes::FEATURE_FLAG_VARIANT, arm.to_owned()),
+            KeyValue::new(attributes::FEATURE_FLAG_PROVIDER, PROVIDER_NAME),
+            KeyValue::new(attributes::UNIT, unit.as_str()),
+            KeyValue::new(attributes::BUNDLE_SERIAL, Self::serial_attribute(held)),
+            KeyValue::new(attributes::STUDY_REASON, study.reason().as_str()),
+        ];
+        if let Some(version_id) = call.served.as_ref().and_then(ServedConfig::version_id) {
+            event.push(KeyValue::new(
+                attributes::FEATURE_FLAG_VERSION,
+                version_id.to_owned(),
+            ));
+        }
+        let trace_id = self.identity.trace_id.to_string();
+        if let Some(unit_id) = self
+            .request_context(&trace_id, call.call_sequence)
+            .unit_id(unit)
+        {
+            event.push(KeyValue::new(
+                attributes::FEATURE_FLAG_CONTEXT_ID,
+                exposure_context_id(snapshot.workspace_id(), unit.as_str(), &unit_id),
+            ));
+        }
+        add_span_event(EXPOSURE_EVENT, event);
+    }
+
+    /// A serial as a span attribute, which holds signed 64-bit integers; a serial past them is
+    /// written at the largest.
+    fn serial_attribute(held: &HeldBundle) -> i64 {
+        i64::try_from(held.serial()).unwrap_or(i64::MAX)
     }
 
     fn request_context<'a>(&'a self, trace_id: &'a str, call_sequence: u32) -> RequestContext<'a> {
@@ -409,6 +482,7 @@ impl Drop for TraceScope {
 /// What one LLM call of a trace is served from the config of the agent making it.
 #[derive(Debug, Clone)]
 pub struct CallDecision {
+    scope: Arc<TraceScope>,
     config: String,
     call_sequence: u32,
     held: Option<Arc<HeldBundle>>,
@@ -440,12 +514,90 @@ impl CallDecision {
     }
 
     /// The value of `parameter` for this call; in safe mode the default with
-    /// [`DefaultReason::NoDecision`](crate::parameters::DefaultReason::NoDecision).
+    /// [`DefaultReason::NoDecision`].
+    ///
+    /// An override from an arm the call is in records the exposure of that arm's study on the
+    /// current span, the first time in the trace. A default served because the bundle does not
+    /// hold the config, its document is refused, or the override does not read into the declared
+    /// type is recorded on the current span as a `tc.parameter.defaulted` event with the reason.
     pub fn read<T>(&self, parameter: &Parameter<T>) -> ParameterValue<T>
     where
         T: serde::Serialize + serde::de::DeserializeOwned + Clone,
     {
-        parameter.read(self.served.as_ref())
+        let value = parameter.read(self.served.as_ref());
+        self.record_read(parameter.name(), value.source);
+        value
+    }
+
+    fn record_read(&self, parameter: &str, source: ValueSource) {
+        match source {
+            ValueSource::Override => {
+                let Some(ServedConfig::Evaluated(config)) = &self.served else {
+                    return;
+                };
+                for study in config.studies() {
+                    let is_in_arm = matches!(
+                        study.reason(),
+                        AssignmentReason::Assigned | AssignmentReason::FromTicket
+                    );
+                    if is_in_arm && study.overrides_parameter(parameter) {
+                        self.scope.expose(self, study);
+                    }
+                }
+            }
+            ValueSource::Default(
+                reason @ (DefaultReason::NotInBundle
+                | DefaultReason::InvalidDocument
+                | DefaultReason::OverrideMismatch),
+            ) => add_span_event(
+                DEFAULTED_PARAMETER_EVENT,
+                vec![
+                    KeyValue::new(attributes::CONFIG_NAME, self.config.clone()),
+                    KeyValue::new(attributes::PARAMETER_NAME, parameter.to_owned()),
+                    KeyValue::new(attributes::PARAMETER_REASON, reason.as_str()),
+                ],
+            ),
+            ValueSource::Default(DefaultReason::NoDecision | DefaultReason::NotOverridden) => {}
+        }
+    }
+
+    /// Stamp the current span, the span of this LLM call, with what the call was served:
+    /// `tc.config.name`, `tc.config.version`, `tc.bundle.serial`, `tc.rollout.stage`,
+    /// `tc.limit.step`, `tc.killed`, `tc.bundle.expired`, `tc.safe_mode`, and
+    /// `tc.ticket.rejected` when the ticket was ignored. Attributes without a value, such as the
+    /// version in safe mode, are left out.
+    pub fn stamp_span(&self) {
+        let mut stamps = vec![
+            KeyValue::new(attributes::CONFIG_NAME, self.config.clone()),
+            KeyValue::new(attributes::LIMIT_STEP, i64::from(self.call_sequence) + 1),
+            KeyValue::new(attributes::KILLED, self.is_killed),
+            KeyValue::new(attributes::SAFE_MODE, self.is_safe_mode()),
+        ];
+        if let Some(version_id) = self.served.as_ref().and_then(ServedConfig::version_id) {
+            stamps.push(KeyValue::new(
+                attributes::CONFIG_VERSION,
+                version_id.to_owned(),
+            ));
+        }
+        if let Some(held) = &self.held {
+            let delivery = self.scope.runtime.delivery();
+            let is_expired = held.bundle().expires_at() <= delivery.options().now();
+            stamps.extend([
+                KeyValue::new(
+                    attributes::BUNDLE_SERIAL,
+                    TraceScope::serial_attribute(held),
+                ),
+                KeyValue::new(
+                    attributes::ROLLOUT_STAGE,
+                    held.snapshot().environment().to_owned(),
+                ),
+                KeyValue::new(attributes::BUNDLE_EXPIRED, is_expired),
+            ]);
+        }
+        if self.is_ticket_rejected {
+            stamps.push(KeyValue::new(attributes::TICKET_REJECTED, true));
+        }
+        set_span_attributes(stamps);
     }
 
     /// Whether the call's trace was reached by a critical kill.

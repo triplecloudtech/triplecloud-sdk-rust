@@ -283,5 +283,56 @@
         }
       ]
     }
+  ],
+  "exposure_cases": [
+    {
+      "name": "a session",
+      "workspace_id": "0192f0f0-0000-7000-8000-00000000000a",
+      "unit": "session",
+      "unit_id": "session-4",
+      "context_id": "7256bc6c7e70b968b4eb0136b7e7a503bdfbe8ea33fad25a4a88e9b823a33c91"
+    },
+    {
+      "name": "an end user",
+      "workspace_id": "0192f0f0-0000-7000-8000-00000000000a",
+      "unit": "end_user",
+      "unit_id": "user-42",
+      "context_id": "b24e022ec2cf480e01e2f14379752f36c5807f2d8a4dbaa7dc4e7d9ff347f19e"
+    },
+    {
+      "name": "an end user org",
+      "workspace_id": "0192f0f0-0000-7000-8000-00000000000a",
+      "unit": "end_user_org",
+      "unit_id": "acme",
+      "context_id": "c72b7ab3d7395ee433c4ff1efc1daab3514154ff98f12fc48255a74f96934ba4"
+    },
+    {
+      "name": "a trace",
+      "workspace_id": "0192f0f0-0000-7000-8000-00000000000a",
+      "unit": "trace",
+      "unit_id": "0102030405060708090a0b0c0d0e0f10",
+      "context_id": "9bd5ed860be76a41c08290250d7be9cea27e47d5c7f964b3eb8915e60379a9fd"
+    },
+    {
+      "name": "an llm request",
+      "workspace_id": "0192f0f0-0000-7000-8000-00000000000a",
+      "unit": "llm_request",
+      "unit_id": "0102030405060708090a0b0c0d0e0f10/3",
+      "context_id": "9d828ffeb86e733cdf0b2cb868695891c68623a470d9bbfe6427fc63b213d381"
+    },
+    {
+      "name": "a unit id with a colon and non-ASCII text",
+      "workspace_id": "0192f0f0-0000-7000-8000-00000000000a",
+      "unit": "end_user",
+      "unit_id": "tenant:Zoë 東京",
+      "context_id": "59de9bb70f82ca556d46c467c6fa1dd3e22623b3bfdb475f01d01c54f5ee8c14"
+    },
+    {
+      "name": "another workspace hashes apart",
+      "workspace_id": "0192f0f0-0000-7000-8000-00000000000b",
+      "unit": "session",
+      "unit_id": "session-4",
+      "context_id": "8e2ceec65c64e0710dcddfa7150d3970f37dfe6114e7b41c9cd70c802ba0d5de"
+    }
   ]
 }
