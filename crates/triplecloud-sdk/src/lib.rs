@@ -5,6 +5,7 @@
 //! checks them, and applies them. The JSON test vectors under `test-vectors/` pin the parts every
 //! port must reproduce.
 
+pub mod delivery;
 pub mod delta;
 pub mod verification;
 pub mod wire;

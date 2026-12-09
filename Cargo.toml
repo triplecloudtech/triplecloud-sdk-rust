@@ -39,6 +39,17 @@ ed25519-dalek = "3"
 # route.
 time = { version = "0.3", features = ["serde", "parsing", "formatting", "macros"] }
 
+# The held bundle, swapped atomically by delivery and read lock-free on every LLM call.
+arc-swap = "1"
+# Randomness of the poll jitter and of a per-process session ticket key.
+getrandom = "0.3"
+# The delivery service's HTTP client. rustls only: no system OpenSSL for SDK users to provide.
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream"] }
+# The runtime's background tasks (poll loop, kill stream) and file I/O off the reactor.
+tokio = { version = "1", features = ["rt", "sync", "time", "fs"] }
+# The stub delivery service of the runtime's tests.
+axum = "0.8"
+
 triplecloud-evaluator = { path = "crates/triplecloud-evaluator" }
 
 [workspace.lints.rust]

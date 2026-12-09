@@ -20,6 +20,15 @@ thiserror.workspace = true
 time.workspace = true
 triplecloud-evaluator.workspace = true
 
+arc-swap.workspace = true
+getrandom.workspace = true
+reqwest.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "test-util"] }
+
 [build-dependencies]
 prost-build.workspace = true
 protox.workspace = true
