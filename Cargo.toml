@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/triplecloud-evaluator", "crates/triplecloud-sdk"]
+members = ["crates/triplecloud-evaluator", "crates/triplecloud-rig", "crates/triplecloud-sdk"]
 
 [workspace.package]
 version = "0.1.0"
@@ -61,7 +61,15 @@ futures-util = { version = "0.3", default-features = false }
 # Checks an exported schema as the control plane does when CI publishes it.
 jsonschema = { version = "0.65", default-features = false }
 
+# The Rig adapter (`triplecloud-rig`): the agent runtime whose hooks it implements, Rig's core
+# types, and the session store its tickets are kept in. Rig 0.45 and later need rustc 1.97.1, the
+# toolchain `rust-toolchain.toml` pins; the other crates keep the workspace's older minimum.
+rig-agent  = { version = "0.47.2", default-features = false }
+rig-core   = { version = "0.47.2", default-features = false }
+rig-memory = "0.47.2"
+
 triplecloud-evaluator = { path = "crates/triplecloud-evaluator" }
+triplecloud-sdk       = { path = "crates/triplecloud-sdk" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
