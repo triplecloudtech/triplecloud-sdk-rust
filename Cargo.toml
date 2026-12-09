@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/triplecloud-evaluator"]
+members = ["crates/triplecloud-evaluator", "crates/triplecloud-sdk"]
 
 [workspace.package]
 version = "0.1.0"
@@ -32,6 +32,14 @@ hmac       = "0.13"
 # base64url text of the session ticket (`ticket`). The SIMD path is left out: it adds `unsafe` code
 # and buys nothing for a ticket of a few hundred bytes.
 base64     = { version = "0.23", default-features = false, features = ["alloc"] }
+# Ed25519 verification of signed bundles (`triplecloud-sdk`): pure Rust, the algorithm the control
+# plane signs with.
+ed25519-dalek = "3"
+# Instants of bundle envelopes and signing keys (`triplecloud-sdk`), read as RFC 3339 on the keys
+# route.
+time = { version = "0.3", features = ["serde", "parsing", "formatting", "macros"] }
+
+triplecloud-evaluator = { path = "crates/triplecloud-evaluator" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -1,0 +1,116 @@
+{
+  "cases": [
+    {
+      "bundle": "CnYIKhIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDBhGgpwcm9kdWN0aW9uIgYI8NrU2AYqNgoNc3VwcG9ydC1hZ2VudBISdi1zdXBwb3J0LWFnZW50LTQyGhF7InBhcmFtZXRlcnMiOnt9fTgBEiQwMTkyZjBmMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAxMDEaCwig5NTYBhCAlO86IgsIoNn52AYQgJTvOipAzK5BA4cF2X3mAwf4G5OM00KE08J7LJUzhEr354twODS9Wq49PLMh4tGJTzQVjHqIl/L2LG8XWh0fTuJztCLcAg==",
+      "expected": "accepted",
+      "name": "accepted",
+      "now": "2026-12-07T10:00:00Z",
+      "serial": 42
+    },
+    {
+      "bundle": "Cj4IKxIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDBhGgpwcm9kdWN0aW9uIgYI8NrU2AY4ARIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMTAyGgsIoOTU2AYQgJTvOiILCKDZ+dgGEICU7zoqQE7U7LiwovFF95JkyQfD1aCIHEvu6xT9JE/M+OsLXsL6KfMZs115TcI3ss/2zz82bsObPrLkd2ZkW0GNtm+32gk=",
+      "expected": "accepted",
+      "name": "accepted_with_retired_key_in_grace",
+      "now": "2026-12-07T10:00:00Z",
+      "serial": 43
+    },
+    {
+      "bundle": "Cj4ILBIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDBhGgpwcm9kdWN0aW9uIgYI8NrU2AY4ARIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMTAzGgsIoOTU2AYQgJTvOiILCKDZ+dgGEICU7zoqQHPMZZtCOqtJsuSoH8bSVzEJgBhqZ/+5oJFhRjVYuBPfI6OwkSfKpGXv8/NbZyxZs4SkQbrTVBR9XTTnLOljPgw=",
+      "expected": "unknown_key",
+      "name": "unknown_key",
+      "now": "2026-12-07T10:00:00Z",
+      "serial": null
+    },
+    {
+      "bundle": "Cj4ILRIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDBhGgpwcm9kdWN0aW9uIgYI8NrU2AY4ARIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMTAyGgsIoOTU2AYQgJTvOiILCKDZ+dgGEICU7zoqQGwOy+BZly5VvJA/YInvilfGyo7H6o9TvnfKLmpZO/N7Q8at08kLMPvpeNwBnoQzxCrR9xAm0HG3sYono79bvgs=",
+      "expected": "key_no_longer_valid",
+      "name": "retired_key_past_grace",
+      "now": "2026-12-30T00:00:00Z",
+      "serial": null
+    },
+    {
+      "bundle": "CnYIKhIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDBhGgpwcm9kdWN0aW9uIgYI8NrU2AYqNgoNc3VwcG9ydC1hZ2VudBISdi1zdXBwb3J0LWFnZW50LTQyGhF7InBhcmFtZXRlcnMiOnt9fTgBEiQwMTkyZjBmMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAxMDEiCwig2fnYBhCAlO86KkDMrkEDhwXZfeYDB/gbk4zTQoTTwnsslTOESvfni3A4NL1arj08syHi0YlPNBWMeoiX8vYsbxdaHR9O4nO0ItwC",
+      "expected": "malformed_envelope",
+      "name": "missing_signed_at",
+      "now": "2026-12-07T10:00:00Z",
+      "serial": null
+    },
+    {
+      "bundle": "CnYIKhIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDBhGgpwcm9kdWN0aW9uIgYI8NrU2AYqNgoNc3VwcG9ydC1hZ2VudBISdi1zdXBwb3J0LWFnZW50LTQyGhF7InBhcmFtZXRlcnMiOnt9fTgBEiQwMTkyZjBmMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAxMDEaCwig5NTYBhCAlO86IggIARCAlOvcAypAzK5BA4cF2X3mAwf4G5OM00KE08J7LJUzhEr354twODS9Wq49PLMh4tGJTzQVjHqIl/L2LG8XWh0fTuJztCLcAg==",
+      "expected": "malformed_envelope",
+      "name": "nanos_out_of_range",
+      "now": "2026-12-07T10:00:00Z",
+      "serial": null
+    },
+    {
+      "bundle": "CncIKhIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDBhGgpwcm9kdWN0aW9uIgYI8NrU2AYqNgoNc3VwcG9ydC1hZ2VudBISdi1zdXBwb3J0LWFnZW50LTQyGhF7InBhcmFtZXRlcnMiOnt9fTgBABIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMTAxGgsIoOTU2AYQgJTvOiILCKDZ+dgGEICU7zoqQMyuQQOHBdl95gMH+BuTjNNChNPCeyyVM4RK9+eLcDg0vVquPTyzIeLRiU80FYx6iJfy9ixvF1odH07ic7Qi3AI=",
+      "expected": "invalid_signature",
+      "name": "tampered_payload",
+      "now": "2026-12-07T10:00:00Z",
+      "serial": null
+    },
+    {
+      "bundle": "CnYIKhIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDBhGgpwcm9kdWN0aW9uIgYI8NrU2AYqNgoNc3VwcG9ydC1hZ2VudBISdi1zdXBwb3J0LWFnZW50LTQyGhF7InBhcmFtZXRlcnMiOnt9fTgBEiQwMTkyZjBmMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAxMDEaCwig5NTYBhCAlO86IgsIoNn52AYQgJTvOipAza5BA4cF2X3mAwf4G5OM00KE08J7LJUzhEr354twODS9Wq49PLMh4tGJTzQVjHqIl/L2LG8XWh0fTuJztCLcAg==",
+      "expected": "invalid_signature",
+      "name": "tampered_signature",
+      "now": "2026-12-07T10:00:00Z",
+      "serial": null
+    },
+    {
+      "bundle": "CnYIKhIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDBhGgpwcm9kdWN0aW9uIgYI8NrU2AYqNgoNc3VwcG9ydC1hZ2VudBISdi1zdXBwb3J0LWFnZW50LTQyGhF7InBhcmFtZXRlcnMiOnt9fTgBEiQwMTkyZjBmMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAxMDEaCwig5NTYBhCAlO86IgsIoNn52AYQgJTvOipAzK5BA4cF2X3mAwf4G5OM00KE08J7LJUzhEr354twODS9Wq49PLMh4tGJTzQVjHqIl/L2LG8XWh0fTuJztCLcAg==",
+      "expected": "expired",
+      "name": "expired",
+      "now": "2026-12-13T10:00:00.123456Z",
+      "serial": null
+    },
+    {
+      "bundle": "CgP///8SJDAxOTJmMGYwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDEwMRoLCKDk1NgGEICU7zoiCwig2fnYBhCAlO86KkAxSBMRSmku3ves1BABhBc22tHzi2vtJLRyvwtpMMj2qAXsFJf/AxzpUVqCifzawtOH1XLE2uhvvBYTw7QTtWgC",
+      "expected": "malformed_envelope",
+      "name": "payload_not_a_bundle",
+      "now": "2026-12-07T10:00:00Z",
+      "serial": null
+    },
+    {
+      "bundle": "Cj4ILhIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDBjGgpwcm9kdWN0aW9uIgYI8NrU2AY4ARIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMTAxGgsIoOTU2AYQgJTvOiILCKDZ+dgGEICU7zoqQP6cXDaUXZAx0jeAqzDjcuR8yOaOG/x5zFs9quomTxbLueU8sjSlMU+FtZ9jC4vWiGhBSZ5Q8IxFOcf2CNuelg4=",
+      "expected": "other_workspace",
+      "name": "other_workspace",
+      "now": "2026-12-07T10:00:00Z",
+      "serial": null
+    },
+    {
+      "bundle": "Cj4ILxIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDBhGgpwcm9kdWN0aW9uIgYI8NrU2AY4AhIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMTAxGgsIoOTU2AYQgJTvOiILCKDZ+dgGEICU7zoqQCUIhGeyxCwsZz/4R3Wf8Z/5sWRKL338wgmMISMWHOA/3ZedZNw0Gc3yfTy1ZGrmgVCoJGWsWiBHuENrGbCrQQk=",
+      "expected": "sdk_too_old",
+      "name": "sdk_too_old",
+      "now": "2026-12-07T10:00:00Z",
+      "serial": null
+    },
+    {
+      "bundle": "CjwIMBIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDBhGgpwcm9kdWN0aW9uIgYI8NrU2AYSJDAxOTJmMGYwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDEwMRoLCKDk1NgGEICU7zoiCwig2fnYBhCAlO86KkBVGcCTOPV3NsaVinyN1uwAHDy6zHcUmsCvr8Lm3payjclQSn703fTQuBOc5O3WQ2nEeh4PgHsAF6yRmiGB3KEK",
+      "expected": "accepted",
+      "name": "no_minimum_level",
+      "now": "2026-12-07T10:00:00Z",
+      "serial": 48
+    }
+  ],
+  "description": "SignedBundle verification. `bundle` is the base64 of a SignedBundle; `keys` is the workspace's key list as GET /sdk/v1/signing-keys returns it; each case is judged for `workspace_id` at `now` by a verifier of `sdk_feature_level`. `expected` is `accepted` (with the payload's `serial`) or the first check that fails.",
+  "keys": [
+    {
+      "algorithm": "ed25519",
+      "created_at": "2026-12-01T00:00:00Z",
+      "key_id": "0192f0f0-0000-7000-8000-000000000101",
+      "public_key": "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+      "retired_at": null,
+      "valid_until": null
+    },
+    {
+      "algorithm": "ed25519",
+      "created_at": "2026-12-01T00:00:00Z",
+      "key_id": "0192f0f0-0000-7000-8000-000000000102",
+      "public_key": "/RckOFqgx1tk+3jNYC+h2ZH96/drE8WO1wLqyDXp9hg=",
+      "retired_at": "2026-12-05T00:00:00Z",
+      "valid_until": "2026-12-19T00:00:00Z"
+    }
+  ],
+  "sdk_feature_level": 1,
+  "workspace_id": "0192f0f0-0000-7000-8000-00000000000a"
+}

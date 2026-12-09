@@ -1,0 +1,10 @@
+//! The SDK runtime: it keeps an agent replica on the current signed config bundle of
+//! its environment and serves each LLM call the config that bundle decides.
+//!
+//! Decisions themselves are the `triplecloud-evaluator` crate's; this crate brings bundles in,
+//! checks them, and applies them. The JSON test vectors under `test-vectors/` pin the parts every
+//! port must reproduce.
+
+pub mod delta;
+pub mod verification;
+pub mod wire;

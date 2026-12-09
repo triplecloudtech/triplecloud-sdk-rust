@@ -1,0 +1,36 @@
+{
+  "base_payload": "CCoSJDAxOTJmMGYwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwYRoKcHJvZHVjdGlvbiIGCPDa1NgGKkcKDWJpbGxpbmctYWdlbnQSEnYtYmlsbGluZy1hZ2VudC00MhoieyJwYXJhbWV0ZXJzIjp7InRlbXBlcmF0dXJlIjowLjJ9fSpMCg1zdXBwb3J0LWFnZW50EhJ2LXN1cHBvcnQtYWdlbnQtNDIaJ3sicGFyYW1ldGVycyI6eyJtb2RlbCI6Im9wZW5haTpncHQtNSJ9fTgB",
+  "cases": [
+    {
+      "bundle": "CtIBCCsSJDAxOTJmMGYwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwYRoKcHJvZHVjdGlvbiIGCPDa1NgGKkcKDWJpbGxpbmctYWdlbnQSEnYtYmlsbGluZy1hZ2VudC00MxoieyJwYXJhbWV0ZXJzIjp7InRlbXBlcmF0dXJlIjowLjJ9fSpJCg1zdXBwb3J0LWFnZW50EhJ2LXN1cHBvcnQtYWdlbnQtNDMaJHsicGFyYW1ldGVycyI6eyJtb2RlbCI6Im9wZW5haTpvNSJ9fTgBEiQwMTkyZjBmMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAxMDEaCwig5NTYBhCAlO86IgsIoNn52AYQgJTvOipA9SnNFpE1VQIvGXbr4nF93S/sPWktNJpjyr7ruzjwEfjLRQVIsOi1L2GpqssNcrxd6PkRZ1DYAnw4yA1Iw5x6AA==",
+      "delta": "CCoSBhIECgIIKxIGCgQIAhA6EpoBEpcBCpQBKkcKDWJpbGxpbmctYWdlbnQSEnYtYmlsbGluZy1hZ2VudC00MxoieyJwYXJhbWV0ZXJzIjp7InRlbXBlcmF0dXJlIjowLjJ9fSpJCg1zdXBwb3J0LWFnZW50EhJ2LXN1cHBvcnQtYWdlbnQtNDMaJHsicGFyYW1ldGVycyI6eyJtb2RlbCI6Im9wZW5haTpvNSJ9fRIHCgUI0wEQAhokMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMTAxIgsIoOTU2AYQgJTvOioLCKDZ+dgGEICU7zoyQPUpzRaRNVUCLxl26+Jxfd0v7D1pLTSaY8q+67s48BH4y0UFSLDotS9hqarLDXK8Xej5EWdQ2AJ8OMgNSMOcegA=",
+      "expected": "applied",
+      "name": "one_config_changed"
+    },
+    {
+      "bundle": "CtUBCCoSJDAxOTJmMGYwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwYRoKcHJvZHVjdGlvbiIGCPDa1NgGKkcKDWJpbGxpbmctYWdlbnQSEnYtYmlsbGluZy1hZ2VudC00MhoieyJwYXJhbWV0ZXJzIjp7InRlbXBlcmF0dXJlIjowLjJ9fSpMCg1zdXBwb3J0LWFnZW50EhJ2LXN1cHBvcnQtYWdlbnQtNDIaJ3sicGFyYW1ldGVycyI6eyJtb2RlbCI6Im9wZW5haTpncHQtNSJ9fTgBEiQwMTkyZjBmMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAxMDEaBgigqt/YBiIGCKCfhNkGKkBCltnfIbU1db7cDt34AP7a9rPoCfVSXz57/Ndc39emGPp6vZytFYLO9nzqavfvx0dxSS6ZYuIYmoV82+VKfmUG",
+      "delta": "CCoSBQoDENUBGiQwMTkyZjBmMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAxMDEiBgigqt/YBioGCKCfhNkGMkBCltnfIbU1db7cDt34AP7a9rPoCfVSXz57/Ndc39emGPp6vZytFYLO9nzqavfvx0dxSS6ZYuIYmoV82+VKfmUG",
+      "expected": "applied",
+      "name": "re_sign"
+    },
+    {
+      "bundle": "CtIBCCsSJDAxOTJmMGYwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDAwYRoKcHJvZHVjdGlvbiIGCPDa1NgGKkcKDWJpbGxpbmctYWdlbnQSEnYtYmlsbGluZy1hZ2VudC00MxoieyJwYXJhbWV0ZXJzIjp7InRlbXBlcmF0dXJlIjowLjJ9fSpJCg1zdXBwb3J0LWFnZW50EhJ2LXN1cHBvcnQtYWdlbnQtNDMaJHsicGFyYW1ldGVycyI6eyJtb2RlbCI6Im9wZW5haTpvNSJ9fTgBEiQwMTkyZjBmMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAxMDEaCwig5NTYBhCAlO86IgsIoNn52AYQgJTvOipA9SnNFpE1VQIvGXbr4nF93S/sPWktNJpjyr7ruzjwEfjLRQVIsOi1L2GpqssNcrxd6PkRZ1DYAnw4yA1Iw5x6AA==",
+      "delta": "CCoS2AES1QEK0gEIKxIkMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMDBhGgpwcm9kdWN0aW9uIgYI8NrU2AYqRwoNYmlsbGluZy1hZ2VudBISdi1iaWxsaW5nLWFnZW50LTQzGiJ7InBhcmFtZXRlcnMiOnsidGVtcGVyYXR1cmUiOjAuMn19KkkKDXN1cHBvcnQtYWdlbnQSEnYtc3VwcG9ydC1hZ2VudC00MxokeyJwYXJhbWV0ZXJzIjp7Im1vZGVsIjoib3BlbmFpOm81In19OAEaJDAxOTJmMGYwLTAwMDAtNzAwMC04MDAwLTAwMDAwMDAwMDEwMSILCKDk1NgGEICU7zoqCwig2fnYBhCAlO86MkD1Kc0WkTVVAi8ZduvicX3dL+w9aS00mmPKvuu7OPAR+MtFBUiw6LUvYamqyw1yvF3o+RFnUNgCfDjIDUjDnHoA",
+      "expected": "applied",
+      "name": "insert_only"
+    },
+    {
+      "bundle": null,
+      "delta": "CCoSBQoDENYBGiQwMTkyZjBmMC0wMDAwLTcwMDAtODAwMC0wMDAwMDAwMDAxMDEiCwig5NTYBhCAlO86KgsIoNn52AYQgJTvOjJA9SnNFpE1VQIvGXbr4nF93S/sPWktNJpjyr7ruzjwEfjLRQVIsOi1L2GpqssNcrxd6PkRZ1DYAnw4yA1Iw5x6AA==",
+      "expected": "copy_outside_base",
+      "name": "copy_outside_base"
+    },
+    {
+      "bundle": null,
+      "delta": "CCoSABokMDE5MmYwZjAtMDAwMC03MDAwLTgwMDAtMDAwMDAwMDAwMTAxIgsIoOTU2AYQgJTvOioLCKDZ+dgGEICU7zoyQPUpzRaRNVUCLxl26+Jxfd0v7D1pLTSaY8q+67s48BH4y0UFSLDotS9hqarLDXK8Xej5EWdQ2AJ8OMgNSMOcegA=",
+      "expected": "empty_edit",
+      "name": "empty_edit"
+    }
+  ],
+  "description": "BundleDelta application. `base_payload` is the base64 of the payload bytes the replica holds (serial 42); `delta` is the base64 of a BundleDelta. `expected` is `applied`, with `bundle` the base64 of the rebuilt SignedBundle, or the error."
+}
