@@ -13,7 +13,10 @@
 use std::{
     collections::HashSet,
     fmt,
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicU32, Ordering},
+    },
     time::Instant,
 };
 
@@ -28,7 +31,9 @@ use triplecloud_evaluator::{
 use crate::{
     decision::{ServedConfig, ServedStudy},
     delivery::HeldBundle,
-    parameters::{DefaultReason, Parameter, ParameterValue, ValueSource},
+    guards::{Guard, Usage},
+    limits::{CapacityGrant, RateLimited},
+    parameters::{DefaultReason, Guards, Parameter, ParameterValue, ToolDecision, ValueSource},
     pool::{EndpointOutcome, PoolError},
     runtime::Runtime,
     telemetry::{
@@ -215,6 +220,8 @@ struct ScopeState {
     ticket: Option<String>,
     /// The (config, study) pairs the trace has recorded an exposure for.
     exposed: HashSet<(String, String)>,
+    /// What the trace's calls cost so far, in US dollars, from the usage they reported.
+    cost_usd: f64,
 }
 
 /// The scope of one trace in this process. Get one from [`Runtime::join_trace`].
@@ -239,6 +246,10 @@ pub enum CallRefusal {
     /// The trace began every call sequence number there is.
     #[error("the trace has begun {} calls, the most a trace can", u32::MAX)]
     SequenceExhausted,
+    /// A run guard of `tc.guards` tripped: the trace took its steps or spent its cost, or the
+    /// agent spent its hourly cost.
+    #[error("the {0} run guard tripped")]
+    GuardTripped(Guard),
 }
 
 /// Why a retry was refused.
@@ -247,6 +258,9 @@ pub enum RetryDenied {
     /// The replica's retry budget is spent: return the error at once.
     #[error("the replica's retry budget is spent")]
     BudgetSpent,
+    /// The call took the retries `max_retries_per_call` allows.
+    #[error("the {0} run guard tripped")]
+    GuardTripped(Guard),
 }
 
 /// Where a ticket written to Baggage went.
@@ -279,6 +293,7 @@ impl TraceScope {
                 next_call_sequence: 0,
                 ticket,
                 exposed: HashSet::new(),
+                cost_usd: 0.0,
             }),
         }
     }
@@ -309,54 +324,96 @@ impl TraceScope {
     /// replaces the scope's.
     ///
     /// Calls of one trace begin one at a time, so their numbers follow the order they begin in
-    /// and each reads the ticket the previous one left.
+    /// and each reads the ticket the previous one left. A refused call takes no number and
+    /// leaves the ticket as it was.
     ///
     /// # Errors
     ///
-    /// [`CallRefusal`] when the call may not begin.
+    /// [`CallRefusal`] when the call may not begin. A tripped guard is stamped on the current
+    /// span as `tc.guard.tripped`.
     pub fn begin_call(self: &Arc<Self>, config: &str) -> Result<CallDecision, CallRefusal> {
+        let guards = &self.runtime.sdk_parameters().guards;
         let mut state = self.lock_state();
         let call_sequence = state.next_call_sequence;
-        state.next_call_sequence = call_sequence
+        let next_call_sequence = call_sequence
             .checked_add(1)
             .ok_or(CallRefusal::SequenceExhausted)?;
         self.take_critical_kill(&mut state);
-        let Some(held) = state.held.clone() else {
-            return Ok(CallDecision {
-                scope: Arc::clone(self),
-                config: config.to_owned(),
-                call_sequence,
-                held: None,
-                served: None,
-                is_killed: state.is_killed,
-                is_ticket_rejected: false,
-            });
-        };
-        let trace_id = self.identity.trace_id.to_string();
-        let context = self.request_context(&trace_id, call_sequence);
-        let ticket_key = self.runtime.ticket_key();
-        let ticket = state.ticket.as_deref().map_or_else(
-            || TicketInput::new(ticket_key),
-            |ticket| TicketInput::new(ticket_key).with_ticket(ticket),
-        );
-        let decision = held.snapshot().evaluate(&[config], &context, Some(ticket));
-        let served = decision
-            .configs()
-            .first()
-            .map(|served| ServedConfig::from_outcome(served.outcome()));
-        let is_ticket_rejected = decision.is_ticket_rejected();
-        if let Some(issued) = decision.ticket() {
-            state.ticket = Some(issued.to_owned());
-        }
-        Ok(CallDecision {
+        let mut call = CallDecision {
             scope: Arc::clone(self),
             config: config.to_owned(),
             call_sequence,
-            served,
+            held: state.held.clone(),
+            served: None,
             is_killed: state.is_killed,
-            is_ticket_rejected,
-            held: Some(held),
-        })
+            is_ticket_rejected: false,
+            retries: Arc::new(AtomicU32::new(0)),
+        };
+        let issued_ticket = if let Some(held) = &call.held {
+            let trace_id = self.identity.trace_id.to_string();
+            let context = self.request_context(&trace_id, call_sequence);
+            let ticket_key = self.runtime.ticket_key();
+            let ticket = state.ticket.as_deref().map_or_else(
+                || TicketInput::new(ticket_key),
+                |ticket| TicketInput::new(ticket_key).with_ticket(ticket),
+            );
+            let decision = held.snapshot().evaluate(&[config], &context, Some(ticket));
+            call.served = decision
+                .configs()
+                .first()
+                .map(|served| ServedConfig::from_outcome(served.outcome()));
+            call.is_ticket_rejected = decision.is_ticket_rejected();
+            decision.ticket().map(str::to_owned)
+        } else {
+            None
+        };
+        let guard_value = guards.read(call.served.as_ref());
+        if let Some(guard) = self.find_tripped_guard(&state, &call, &guard_value.value) {
+            drop(state);
+            set_span_attributes([KeyValue::new(attributes::GUARD_TRIPPED, guard.as_str())]);
+            return Err(CallRefusal::GuardTripped(guard));
+        }
+        state.next_call_sequence = next_call_sequence;
+        if issued_ticket.is_some() {
+            state.ticket = issued_ticket;
+        }
+        drop(state);
+        // The exposure of a study that sets the guards, once the call is sure to begin and
+        // outside the lock `expose` takes. A defaulted guard is not recorded: every call reads
+        // it, so the event would only repeat what the call's own reads record.
+        if guard_value.source == ValueSource::Override {
+            call.record_read(guards.name(), guard_value.source);
+        }
+        Ok(call)
+    }
+
+    /// The first guard of `guards` that refuses `call`: the trace's steps and cost, then the
+    /// agent's hourly cost.
+    fn find_tripped_guard(
+        &self,
+        state: &ScopeState,
+        call: &CallDecision,
+        guards: &Guards,
+    ) -> Option<Guard> {
+        if guards
+            .max_steps
+            .is_some_and(|max_steps| call.call_sequence >= max_steps)
+        {
+            return Some(Guard::Steps);
+        }
+        if guards
+            .max_run_cost_usd
+            .is_some_and(|max_cost| state.cost_usd >= max_cost)
+        {
+            return Some(Guard::RunCost);
+        }
+        let is_hourly_cost_spent = guards.max_hourly_cost_usd.is_some_and(|max_cost| {
+            self.runtime
+                .hourly_cost()
+                .total(&call.config, Instant::now())
+                >= max_cost
+        });
+        is_hourly_cost_spent.then_some(Guard::HourlyCost)
     }
 
     /// `context` with the session ticket in its Baggage under [`TICKET_BAGGAGE_KEY`], for the
@@ -500,6 +557,8 @@ pub struct CallDecision {
     served: Option<ServedConfig>,
     is_killed: bool,
     is_ticket_rejected: bool,
+    /// The retries taken, shared by the clones of the decision: they are one call's.
+    retries: Arc<AtomicU32>,
 }
 
 impl CallDecision {
@@ -668,16 +727,29 @@ impl CallDecision {
         }
     }
 
-    /// Take a retry of this call from the replica's retry budget, `tc.retry_budget`.
+    /// Take a retry of this call: one of the retries `tc.guards` allows a call, then one from
+    /// the replica's retry budget, `tc.retry_budget`.
     ///
     /// # Errors
     ///
-    /// [`RetryDenied`] when the budget is spent; the current span is stamped
-    /// `tc.retry.denied = true`, and the adapter returns the error at once.
+    /// [`RetryDenied`] when the guard trips, stamped `tc.guard.tripped`, or the budget is spent,
+    /// stamped `tc.retry.denied = true`; the adapter returns the error at once.
     pub fn try_retry(&self) -> Result<(), RetryDenied> {
-        let budget = self
-            .read(&self.scope.runtime.sdk_parameters().retry_budget)
-            .value;
+        let sdk_parameters = self.scope.runtime.sdk_parameters();
+        let max_retries = self.read(&sdk_parameters.guards).value.max_retries_per_call;
+        let is_within_guard = self
+            .retries
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |retries| {
+                (max_retries.is_none_or(|max_retries| retries < max_retries))
+                    .then(|| retries.saturating_add(1))
+            })
+            .is_ok();
+        if !is_within_guard {
+            let guard = Guard::RetriesPerCall;
+            set_span_attributes([KeyValue::new(attributes::GUARD_TRIPPED, guard.as_str())]);
+            return Err(RetryDenied::GuardTripped(guard));
+        }
+        let budget = self.read(&sdk_parameters.retry_budget).value;
         if self
             .scope
             .runtime
@@ -686,9 +758,87 @@ impl CallDecision {
         {
             Ok(())
         } else {
+            // A retry the budget denied is not one the call took.
+            self.retries.fetch_sub(1, Ordering::AcqRel);
             set_span_attributes([KeyValue::new(attributes::RETRY_DENIED, true)]);
             Err(RetryDenied::BudgetSpent)
         }
+    }
+
+    /// Take `estimated_tokens` and one request from the token bucket of logical model `model`
+    /// and priority class `priority`, sized by `tc.rate_limits`. A class without limits takes
+    /// nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`RateLimited`] when the bucket has no room: nothing is taken, and the adapter decides
+    /// whether to wait [`RateLimited::retry_after`] or return the error.
+    pub fn take_capacity(
+        &self,
+        model: &str,
+        priority: &str,
+        estimated_tokens: u64,
+    ) -> Result<CapacityGrant, RateLimited> {
+        let rate_limits = self
+            .read(&self.scope.runtime.sdk_parameters().rate_limits)
+            .value;
+        let limit = rate_limits
+            .get(model)
+            .and_then(|by_priority| by_priority.get(priority));
+        self.scope
+            .runtime
+            .rate_buckets()
+            .take(model, priority, limit, estimated_tokens, Instant::now())
+            .map_err(|(limit, retry_after)| {
+                RateLimited::new(model.to_owned(), priority.to_owned(), limit, retry_after)
+            })?;
+        Ok(CapacityGrant::new(
+            model.to_owned(),
+            priority.to_owned(),
+            estimated_tokens,
+        ))
+    }
+
+    /// Settle `grant` with the tokens the call used, [`Usage::total_tokens`]: what it did not
+    /// use goes back to the bucket, what it used past its estimate is taken from it.
+    pub fn settle_capacity(&self, grant: CapacityGrant, used_tokens: u64) {
+        self.scope
+            .runtime
+            .rate_buckets()
+            .settle(grant, used_tokens, Instant::now());
+    }
+
+    /// Record the usage the provider reported for the call: price it from `tc.prices`, stamp the
+    /// current span with `tc.cost.usd`, and count the cost against the trace's and the agent's
+    /// guards. A model without a price costs nothing and is stamped `tc.price.unknown = true`.
+    ///
+    /// Returns the cost, `None` when the price is unknown.
+    pub fn record_usage(&self, usage: &Usage) -> Option<f64> {
+        let prices = self.read(&self.scope.runtime.sdk_parameters().prices).value;
+        let cost_usd = prices
+            .get(usage.provider_model())
+            .map(|price| usage.cost_usd(price));
+        if let Some(cost_usd) = cost_usd {
+            set_span_attributes([KeyValue::new(attributes::COST_USD, cost_usd)]);
+            self.scope.lock_state().cost_usd += cost_usd;
+            self.scope
+                .runtime
+                .hourly_cost()
+                .add(&self.config, cost_usd, Instant::now());
+        } else {
+            set_span_attributes([KeyValue::new(attributes::PRICE_UNKNOWN, true)]);
+        }
+        cost_usd
+    }
+
+    /// What the adapter does with a call of tool `tool`, by its mode in `tc.tool_modes`; a tool
+    /// the parameter does not name is live. `is_read_only` is whether the customer marked the
+    /// tool read-only.
+    pub fn decide_tool(&self, tool: &str, is_read_only: bool) -> ToolDecision {
+        self.read(&self.scope.runtime.sdk_parameters().tool_modes)
+            .value
+            .get(tool)
+            .map_or(ToolDecision::Run, |mode| mode.decide(is_read_only))
     }
 
     /// Whether the call's trace was reached by a critical kill.

@@ -117,6 +117,30 @@ pub enum ToolMode {
     ReadOnly,
 }
 
+impl ToolMode {
+    /// What the adapter does with a tool in this mode; `is_read_only` is whether the customer
+    /// marked the tool read-only.
+    pub const fn decide(self, is_read_only: bool) -> ToolDecision {
+        match self {
+            Self::Live => ToolDecision::Run,
+            Self::Stub => ToolDecision::UseRecordedOutput,
+            Self::ReadOnly if is_read_only => ToolDecision::Run,
+            Self::ReadOnly => ToolDecision::Refuse,
+        }
+    }
+}
+
+/// What the adapter does with a tool call. The runtime only decides; the adapter enforces.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolDecision {
+    /// Run the tool.
+    Run,
+    /// Do not run the tool: answer with the output the caller recorded for it.
+    UseRecordedOutput,
+    /// Do not run the tool: answer that it is refused in this mode.
+    Refuse,
+}
+
 /// The SDK's own parameters, as the runtime reads them.
 #[derive(Debug, Clone)]
 pub struct SdkParameters {

@@ -16,7 +16,7 @@ use serde_json::{Map, Value};
 
 pub use self::own::{
     Endpoint, EndpointPools, Guards, ModelPrice, Prices, RateLimit, RateLimits, RetryBudget,
-    SdkParameters, ToolMode, ToolModes,
+    SdkParameters, ToolDecision, ToolMode, ToolModes,
 };
 use crate::decision::ServedConfig;
 

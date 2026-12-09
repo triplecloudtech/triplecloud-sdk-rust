@@ -60,6 +60,10 @@ pub mod attributes {
     pub const KILLED: &str = "tc.killed";
     /// The cost of the call in US dollars, when its model has a price.
     pub const COST_USD: &str = "tc.cost.usd";
+    /// Whether the call's model has no price in `tc.prices`, so it counted as costing nothing.
+    pub const PRICE_UNKNOWN: &str = "tc.price.unknown";
+    /// The run guard that refused a call or retry, by its name in `tc.guards`.
+    pub const GUARD_TRIPPED: &str = "tc.guard.tripped";
     /// Whether the bundle served is past its expiry.
     pub const BUNDLE_EXPIRED: &str = "tc.bundle.expired";
     /// Whether the call is served code defaults because no bundle was ever held.

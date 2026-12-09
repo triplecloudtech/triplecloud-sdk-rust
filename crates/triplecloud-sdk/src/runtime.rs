@@ -13,6 +13,8 @@ use triplecloud_evaluator::ticket::{TICKET_KEY_MIN_LENGTH_BYTES, TicketKey, Tick
 
 use crate::{
     delivery::BundleDelivery,
+    guards::HourlyCost,
+    limits::RateBuckets,
     parameters::SdkParameters,
     pool::{EndpointHealth, RetryWindow},
     telemetry::{EvaluationLogger, EvaluationResult},
@@ -84,6 +86,8 @@ struct RuntimeShared {
     sdk_parameters: SdkParameters,
     endpoint_health: Mutex<EndpointHealth>,
     retry_window: Mutex<RetryWindow>,
+    rate_buckets: Mutex<RateBuckets>,
+    hourly_cost: Mutex<HourlyCost>,
     /// Weak, so a scope ends when the last caller drops it; [`TraceScope`]'s `Drop` removes its
     /// entry.
     scope_by_trace: Mutex<HashMap<TraceId, Weak<TraceScope>>>,
@@ -110,6 +114,7 @@ impl Runtime {
             getrandom::fill(&mut key).map_err(RuntimeError::NoRandomness)?;
             TicketKey::new(&key)?
         };
+        let started_at = Instant::now();
         Ok(Self {
             shared: Arc::new(RuntimeShared {
                 delivery,
@@ -117,7 +122,9 @@ impl Runtime {
                 evaluation_logger: options.evaluation_logger,
                 sdk_parameters: SdkParameters::new(),
                 endpoint_health: Mutex::new(EndpointHealth::default()),
-                retry_window: Mutex::new(RetryWindow::new(Instant::now())),
+                retry_window: Mutex::new(RetryWindow::new(started_at)),
+                rate_buckets: Mutex::new(RateBuckets::default()),
+                hourly_cost: Mutex::new(HourlyCost::new(started_at)),
                 scope_by_trace: Mutex::new(HashMap::new()),
             }),
         })
@@ -155,6 +162,24 @@ impl Runtime {
     pub(crate) fn retry_window(&self) -> MutexGuard<'_, RetryWindow> {
         self.shared
             .retry_window
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The token buckets of the replica, poison-tolerant for the reason
+    /// [`Self::endpoint_health`] gives.
+    pub(crate) fn rate_buckets(&self) -> MutexGuard<'_, RateBuckets> {
+        self.shared
+            .rate_buckets
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The hourly cost of each agent on the replica, poison-tolerant for the reason
+    /// [`Self::endpoint_health`] gives.
+    pub(crate) fn hourly_cost(&self) -> MutexGuard<'_, HourlyCost> {
+        self.shared
+            .hourly_cost
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
     }
