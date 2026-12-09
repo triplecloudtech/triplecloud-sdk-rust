@@ -19,6 +19,9 @@ allow = [
   "Unicode-3.0",
   "Zlib",
 ]
+# The Mozilla root certificates that rustls-platform-verifier falls back to are data, published
+# under the CDLA: allowed for that crate only.
+exceptions = [{ crate = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] }]
 
 [bans]
 multiple-versions = "warn"
