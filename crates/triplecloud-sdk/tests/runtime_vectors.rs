@@ -141,17 +141,15 @@ async fn calls_of_a_trace_hash_the_unit_ids_the_vectors_say() {
         let trace_id = TraceId::from_bytes(bytes).unwrap();
         let scope = runtime.join_trace(TraceIdentity::new(trace_id));
         for expected in &case.calls {
-            let call = scope.begin_call(&[vectors.config.as_str()]).unwrap();
+            let call = scope.begin_call(&vectors.config).unwrap();
             let unit_id = format!("{trace_id}/{}", call.call_sequence());
-            let arm = call
-                .config(&vectors.config)
-                .and_then(|served| match served {
-                    triplecloud_sdk::decision::ServedConfig::Evaluated(evaluated) => {
-                        evaluated.studies()[0].arm().map(str::to_owned)
-                    }
-                    _ => None,
-                });
-            let served_temperature = call.read(&vectors.config, &temperature).value;
+            let arm = call.served().and_then(|served| match served {
+                triplecloud_sdk::decision::ServedConfig::Evaluated(evaluated) => {
+                    evaluated.studies()[0].arm().map(str::to_owned)
+                }
+                _ => None,
+            });
+            let served_temperature = call.read(&temperature).value;
             let expected_temperature = if expected.arm == "hot" { 1.5 } else { 0.1 };
             if call.call_sequence() != expected.call_sequence
                 || unit_id != expected.unit_id

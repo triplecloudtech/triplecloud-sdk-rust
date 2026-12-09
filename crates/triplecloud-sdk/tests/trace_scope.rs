@@ -110,10 +110,7 @@ async fn poll_in(
 
 /// The temperature the scope's next call is served, which must come from the bundle.
 fn temperature_of(scope: &TraceScope) -> f64 {
-    let read = scope
-        .begin_call(&[CONFIG])
-        .unwrap()
-        .read(CONFIG, &temperature());
+    let read = scope.begin_call(CONFIG).unwrap().read(&temperature());
     assert_eq!(read.source, ValueSource::Override);
     read.value
 }
@@ -200,15 +197,15 @@ async fn a_best_effort_kill_reaches_new_traces_and_a_critical_one_every_trace_in
 
     // Both traces in flight take the kill's bundle at their next call, and stay killed.
     for scope in [&in_flight, &after_best_effort] {
-        let call = scope.begin_call(&[CONFIG]).unwrap();
-        assert_eq!(call.read(CONFIG, &temperature()).value, 0.0);
+        let call = scope.begin_call(CONFIG).unwrap();
+        assert_eq!(call.read(&temperature()).value, 0.0);
         assert!(call.is_killed());
         assert_eq!(call.bundle().unwrap().serial(), 7);
-        assert!(scope.begin_call(&[CONFIG]).unwrap().is_killed());
+        assert!(scope.begin_call(CONFIG).unwrap().is_killed());
     }
     // A trace opened after the kill has seen it: it is not killed.
     let after_critical = runtime.join_trace(TraceIdentity::new(trace(3)));
-    assert!(!after_critical.begin_call(&[CONFIG]).unwrap().is_killed());
+    assert!(!after_critical.begin_call(CONFIG).unwrap().is_killed());
     stream.abort();
 }
 
@@ -226,14 +223,14 @@ async fn calls_of_a_trace_are_numbered_from_zero_across_everyone_who_joins_it() 
     assert_eq!(runtime.open_trace_count(), 2);
     let sequences: Vec<_> = [&agent, &tool, &agent, &other]
         .iter()
-        .map(|scope| scope.begin_call(&[CONFIG]).unwrap().call_sequence())
+        .map(|scope| scope.begin_call(CONFIG).unwrap().call_sequence())
         .collect();
     assert_eq!(sequences, [0, 1, 2, 0]);
 
     drop((agent, tool));
     assert_eq!(runtime.open_trace_count(), 1);
     let reopened = runtime.join_trace(TraceIdentity::new(trace(1)));
-    assert_eq!(reopened.begin_call(&[CONFIG]).unwrap().call_sequence(), 0);
+    assert_eq!(reopened.begin_call(CONFIG).unwrap().call_sequence(), 0);
 }
 
 #[tokio::test]
@@ -247,11 +244,11 @@ async fn a_runtime_that_never_held_a_bundle_serves_code_defaults() {
     let runtime = Runtime::new(delivery, RuntimeOptions::new()).unwrap();
     let scope = runtime.join_trace(TraceIdentity::new(trace(1)).with_session_id("session-1"));
 
-    let call = scope.begin_call(&[CONFIG]).unwrap();
+    let call = scope.begin_call(CONFIG).unwrap();
 
     assert!(call.is_safe_mode());
     assert_eq!(call.call_sequence(), 0);
-    let read = call.read(CONFIG, &temperature());
+    let read = call.read(&temperature());
     assert_eq!(read.value, 0.0);
     assert_eq!(read.source, ValueSource::Default(DefaultReason::NoDecision));
     assert_eq!(scope.ticket(), None);
@@ -272,9 +269,9 @@ fn turn(
     }
     let scope = runtime.join_trace(identity);
     let tone = scope
-        .begin_call(&[CONFIG])
+        .begin_call(CONFIG)
         .unwrap()
-        .read(CONFIG, &tone_parameter())
+        .read(&tone_parameter())
         .value;
     (tone, scope.ticket())
 }
@@ -336,8 +333,8 @@ async fn two_replicas_with_one_ticket_key_keep_a_session_on_its_arm_through_a_ra
             .with_session_id("session-1")
             .with_ticket_from_baggage(&outgoing),
     );
-    let call = sub_agent.begin_call(&[CONFIG]).unwrap();
-    assert_eq!(call.read(CONFIG, &tone_parameter()).value, "long");
+    let call = sub_agent.begin_call(CONFIG).unwrap();
+    assert_eq!(call.read(&tone_parameter()).value, "long");
     assert!(!call.is_ticket_rejected());
 }
 
@@ -360,10 +357,10 @@ async fn a_ticket_signed_with_another_key_is_rejected_and_the_session_evaluated_
             .with_session_id("session-1")
             .with_ticket(ticket.clone().unwrap()),
     );
-    let call = scope.begin_call(&[CONFIG]).unwrap();
+    let call = scope.begin_call(CONFIG).unwrap();
 
     assert!(call.is_ticket_rejected());
-    assert_eq!(call.read(CONFIG, &tone_parameter()).value, "short");
+    assert_eq!(call.read(&tone_parameter()).value, "short");
     assert_ne!(scope.ticket(), ticket);
 }
 

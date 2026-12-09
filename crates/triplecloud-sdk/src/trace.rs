@@ -284,8 +284,9 @@ impl TraceScope {
         self.lock_state().held.as_ref().map(|held| held.serial())
     }
 
-    /// Begin an LLM call of the trace: take its call sequence number and evaluate `configs` for
-    /// it against the trace's bundle. A ticket the call issues replaces the scope's.
+    /// Begin an LLM call of the trace: take its call sequence number and evaluate `config`, the
+    /// config of the agent making the call, against the trace's bundle. A ticket the call issues
+    /// replaces the scope's.
     ///
     /// Calls of one trace begin one at a time, so their numbers follow the order they begin in
     /// and each reads the ticket the previous one left.
@@ -293,7 +294,7 @@ impl TraceScope {
     /// # Errors
     ///
     /// [`CallRefusal`] when the call may not begin.
-    pub fn begin_call(&self, configs: &[&str]) -> Result<CallDecision, CallRefusal> {
+    pub fn begin_call(&self, config: &str) -> Result<CallDecision, CallRefusal> {
         let mut state = self.lock_state();
         let call_sequence = state.next_call_sequence;
         state.next_call_sequence = call_sequence
@@ -302,9 +303,10 @@ impl TraceScope {
         self.take_critical_kill(&mut state);
         let Some(held) = state.held.clone() else {
             return Ok(CallDecision {
+                config: config.to_owned(),
                 call_sequence,
                 held: None,
-                configs: Vec::new(),
+                served: None,
                 is_killed: state.is_killed,
                 is_ticket_rejected: false,
             });
@@ -316,24 +318,19 @@ impl TraceScope {
             || TicketInput::new(ticket_key),
             |ticket| TicketInput::new(ticket_key).with_ticket(ticket),
         );
-        let decision = held.snapshot().evaluate(configs, &context, Some(ticket));
+        let decision = held.snapshot().evaluate(&[config], &context, Some(ticket));
         let served = decision
             .configs()
-            .iter()
-            .map(|config| {
-                (
-                    config.name().to_owned(),
-                    ServedConfig::from_outcome(config.outcome()),
-                )
-            })
-            .collect();
+            .first()
+            .map(|served| ServedConfig::from_outcome(served.outcome()));
         let is_ticket_rejected = decision.is_ticket_rejected();
         if let Some(issued) = decision.ticket() {
             state.ticket = Some(issued.to_owned());
         }
         Ok(CallDecision {
+            config: config.to_owned(),
             call_sequence,
-            configs: served,
+            served,
             is_killed: state.is_killed,
             is_ticket_rejected,
             held: Some(held),
@@ -409,17 +406,24 @@ impl Drop for TraceScope {
     }
 }
 
-/// What one LLM call of a trace is served.
+/// What one LLM call of a trace is served from the config of the agent making it.
 #[derive(Debug, Clone)]
 pub struct CallDecision {
+    config: String,
     call_sequence: u32,
     held: Option<Arc<HeldBundle>>,
-    configs: Vec<(String, ServedConfig)>,
+    /// `None` in safe mode.
+    served: Option<ServedConfig>,
     is_killed: bool,
     is_ticket_rejected: bool,
 }
 
 impl CallDecision {
+    /// The config the call was evaluated for.
+    pub fn config(&self) -> &str {
+        &self.config
+    }
+
     /// The call's place in its trace, from 0.
     pub const fn call_sequence(&self) -> u32 {
         self.call_sequence
@@ -430,29 +434,18 @@ impl CallDecision {
         self.held.as_ref()
     }
 
-    /// What the call is served for `config`; `None` in safe mode, and for a config the call did
-    /// not name.
-    pub fn config(&self, config: &str) -> Option<&ServedConfig> {
-        self.configs
-            .iter()
-            .find_map(|(name, served)| (name == config).then_some(served))
+    /// What the call is served for its config; `None` in safe mode.
+    pub const fn served(&self) -> Option<&ServedConfig> {
+        self.served.as_ref()
     }
 
-    /// The configs the call named, in order, with what each is served.
-    pub fn configs(&self) -> impl Iterator<Item = (&str, &ServedConfig)> {
-        self.configs
-            .iter()
-            .map(|(name, served)| (name.as_str(), served))
-    }
-
-    /// The value of `parameter` of `config` for this call. In safe mode, and for a config the
-    /// call did not name, the default with
+    /// The value of `parameter` for this call; in safe mode the default with
     /// [`DefaultReason::NoDecision`](crate::parameters::DefaultReason::NoDecision).
-    pub fn read<T>(&self, config: &str, parameter: &Parameter<T>) -> ParameterValue<T>
+    pub fn read<T>(&self, parameter: &Parameter<T>) -> ParameterValue<T>
     where
         T: serde::Serialize + serde::de::DeserializeOwned + Clone,
     {
-        parameter.read(self.config(config))
+        parameter.read(self.served.as_ref())
     }
 
     /// Whether the call's trace was reached by a critical kill.
