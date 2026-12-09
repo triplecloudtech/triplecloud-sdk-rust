@@ -14,6 +14,7 @@ use std::{
     collections::HashSet,
     fmt,
     sync::{Arc, Mutex, MutexGuard},
+    time::Instant,
 };
 
 use opentelemetry::{
@@ -28,6 +29,7 @@ use crate::{
     decision::{ServedConfig, ServedStudy},
     delivery::HeldBundle,
     parameters::{DefaultReason, Parameter, ParameterValue, ValueSource},
+    pool::{EndpointOutcome, PoolError},
     runtime::Runtime,
     telemetry::{
         DEFAULTED_PARAMETER_EVENT, EXPOSURE_EVENT, PROVIDER_NAME, add_span_event, attributes,
@@ -237,6 +239,14 @@ pub enum CallRefusal {
     /// The trace began every call sequence number there is.
     #[error("the trace has begun {} calls, the most a trace can", u32::MAX)]
     SequenceExhausted,
+}
+
+/// Why a retry was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum RetryDenied {
+    /// The replica's retry budget is spent: return the error at once.
+    #[error("the replica's retry budget is spent")]
+    BudgetSpent,
 }
 
 /// Where a ticket written to Baggage went.
@@ -598,6 +608,87 @@ impl CallDecision {
             stamps.push(KeyValue::new(attributes::TICKET_REJECTED, true));
         }
         set_span_attributes(stamps);
+    }
+
+    /// The endpoint to send the call for logical model `model` to, from the pool `tc.endpoints`
+    /// gives it, and stamp it on the current span as `tc.endpoint.id`. `tried` names the endpoints
+    /// this call already failed on: a retry goes elsewhere while the pool has elsewhere.
+    ///
+    /// `None` when `tc.endpoints` has no pool for `model`: the adapter sends the call to the
+    /// client it would use without the SDK.
+    ///
+    /// # Errors
+    ///
+    /// [`PoolError`] when the pool has no endpoint the call may use.
+    pub fn choose_endpoint(
+        &self,
+        model: &str,
+        tried: &[&str],
+    ) -> Result<Option<String>, PoolError> {
+        let sdk_parameters = self.scope.runtime.sdk_parameters();
+        let pools = self.read(&sdk_parameters.endpoints).value;
+        let Some(endpoints) = pools.get(model) else {
+            return Ok(None);
+        };
+        let regions = self.read(&sdk_parameters.region).value;
+        let chosen = self.scope.runtime.endpoint_health().choose(
+            model,
+            endpoints,
+            &regions,
+            tried,
+            Instant::now(),
+            Self::draw_pair(),
+        )?;
+        set_span_attributes([KeyValue::new(attributes::ENDPOINT_ID, chosen.id.clone())]);
+        Ok(Some(chosen.id.clone()))
+    }
+
+    /// Two random numbers for the pool's choice. Without randomness the choice is still a valid
+    /// one, only not spread: a fixed pair.
+    fn draw_pair() -> [u64; 2] {
+        let (mut first, mut second) = ([0; 8], [0; 8]);
+        getrandom::fill(&mut first)
+            .and_then(|()| getrandom::fill(&mut second))
+            .map_or([0, 1], |()| {
+                [u64::from_le_bytes(first), u64::from_le_bytes(second)]
+            })
+    }
+
+    /// Report how the call to `endpoint_id` ended. An answer carries the quota the provider's
+    /// rate-limit headers state and counts as a success for the retry budget; a 5xx, a 429 or no
+    /// answer ejects the endpoint for a while.
+    pub fn report_endpoint(&self, endpoint_id: &str, outcome: EndpointOutcome) {
+        let now = Instant::now();
+        self.scope
+            .runtime
+            .endpoint_health()
+            .report(endpoint_id, outcome, now);
+        if matches!(outcome, EndpointOutcome::Answered(_)) {
+            self.scope.runtime.retry_window().record_success(now);
+        }
+    }
+
+    /// Take a retry of this call from the replica's retry budget, `tc.retry_budget`.
+    ///
+    /// # Errors
+    ///
+    /// [`RetryDenied`] when the budget is spent; the current span is stamped
+    /// `tc.retry.denied = true`, and the adapter returns the error at once.
+    pub fn try_retry(&self) -> Result<(), RetryDenied> {
+        let budget = self
+            .read(&self.scope.runtime.sdk_parameters().retry_budget)
+            .value;
+        if self
+            .scope
+            .runtime
+            .retry_window()
+            .try_retry(&budget, Instant::now())
+        {
+            Ok(())
+        } else {
+            set_span_attributes([KeyValue::new(attributes::RETRY_DENIED, true)]);
+            Err(RetryDenied::BudgetSpent)
+        }
     }
 
     /// Whether the call's trace was reached by a critical kill.

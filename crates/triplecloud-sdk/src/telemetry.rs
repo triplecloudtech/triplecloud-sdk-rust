@@ -52,6 +52,8 @@ pub mod attributes {
     pub const ROLLOUT_STAGE: &str = "tc.rollout.stage";
     /// The endpoint the call was sent to.
     pub const ENDPOINT_ID: &str = "tc.endpoint.id";
+    /// Whether the retry budget refused a retry of the call.
+    pub const RETRY_DENIED: &str = "tc.retry.denied";
     /// The run guard's step count: this call's place in its trace, from 1.
     pub const LIMIT_STEP: &str = "tc.limit.step";
     /// Whether a critical kill reached the trace.

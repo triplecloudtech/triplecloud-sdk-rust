@@ -4,7 +4,8 @@
 use std::{
     collections::HashMap,
     fmt,
-    sync::{Arc, Mutex, MutexGuard, Weak},
+    sync::{Arc, Mutex, MutexGuard, PoisonError, Weak},
+    time::Instant,
 };
 
 use opentelemetry::logs::Logger;
@@ -12,6 +13,8 @@ use triplecloud_evaluator::ticket::{TICKET_KEY_MIN_LENGTH_BYTES, TicketKey, Tick
 
 use crate::{
     delivery::BundleDelivery,
+    parameters::SdkParameters,
+    pool::{EndpointHealth, RetryWindow},
     telemetry::{EvaluationLogger, EvaluationResult},
     trace::{TraceId, TraceIdentity, TraceScope},
 };
@@ -78,6 +81,9 @@ struct RuntimeShared {
     delivery: BundleDelivery,
     ticket_key: TicketKey,
     evaluation_logger: Option<Arc<dyn EvaluationLogger>>,
+    sdk_parameters: SdkParameters,
+    endpoint_health: Mutex<EndpointHealth>,
+    retry_window: Mutex<RetryWindow>,
     /// Weak, so a scope ends when the last caller drops it; [`TraceScope`]'s `Drop` removes its
     /// entry.
     scope_by_trace: Mutex<HashMap<TraceId, Weak<TraceScope>>>,
@@ -109,6 +115,9 @@ impl Runtime {
                 delivery,
                 ticket_key,
                 evaluation_logger: options.evaluation_logger,
+                sdk_parameters: SdkParameters::new(),
+                endpoint_health: Mutex::new(EndpointHealth::default()),
+                retry_window: Mutex::new(RetryWindow::new(Instant::now())),
                 scope_by_trace: Mutex::new(HashMap::new()),
             }),
         })
@@ -125,6 +134,29 @@ impl Runtime {
         if let Some(logger) = &self.shared.evaluation_logger {
             logger.emit_evaluation(evaluation);
         }
+    }
+
+    /// The SDK's own parameters, as every call reads them.
+    pub(crate) fn sdk_parameters(&self) -> &SdkParameters {
+        &self.shared.sdk_parameters
+    }
+
+    /// The endpoint health of the replica. A panic under the lock leaves whole entries: each
+    /// change is a few assignments to one endpoint's state.
+    pub(crate) fn endpoint_health(&self) -> MutexGuard<'_, EndpointHealth> {
+        self.shared
+            .endpoint_health
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The retry window of the replica, poison-tolerant for the reason [`Self::endpoint_health`]
+    /// gives.
+    pub(crate) fn retry_window(&self) -> MutexGuard<'_, RetryWindow> {
+        self.shared
+            .retry_window
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn ticket_key(&self) -> &TicketKey {
@@ -170,6 +202,6 @@ impl Runtime {
         self.shared
             .scope_by_trace
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .unwrap_or_else(PoisonError::into_inner)
     }
 }

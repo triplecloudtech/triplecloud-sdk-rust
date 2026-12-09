@@ -9,6 +9,7 @@ pub mod decision;
 pub mod delivery;
 pub mod delta;
 pub mod parameters;
+pub mod pool;
 pub mod runtime;
 pub mod telemetry;
 pub mod trace;
