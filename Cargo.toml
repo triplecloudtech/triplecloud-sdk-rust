@@ -49,6 +49,8 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls", "s
 tokio = { version = "1", features = ["rt", "sync", "time", "fs"] }
 # The stub delivery service of the runtime's tests.
 axum = "0.8"
+# The body of the stub's kill stream.
+futures-util = { version = "0.3", default-features = false }
 
 triplecloud-evaluator = { path = "crates/triplecloud-evaluator" }
 

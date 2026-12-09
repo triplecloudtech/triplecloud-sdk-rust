@@ -14,7 +14,7 @@ use std::{
 
 use axum::{
     Router,
-    body::Bytes,
+    body::{Body, Bytes},
     extract::State,
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
@@ -24,12 +24,13 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use ed25519_dalek::{Signer as _, SigningKey};
 use prost::Message as _;
 use time::{OffsetDateTime, macros::datetime};
+use tokio::sync::mpsc;
 use triplecloud_evaluator::wire::ConfigOverrides;
 use triplecloud_sdk::{
     verification::signing_input,
     wire::{
-        BundlePayload, DeltaBundle, FullBundle, NoBundle, NotModified, PollRequest, PollResponse,
-        SdkTooOld, SignedBundle, poll_response::Outcome,
+        BundlePayload, DeltaBundle, FullBundle, KillCommand, KillSeverity, KillTarget, NoBundle,
+        NotModified, PollRequest, PollResponse, SdkTooOld, SignedBundle, poll_response::Outcome,
     },
 };
 
@@ -188,38 +189,103 @@ pub enum PollScript {
     Status(StatusCode),
 }
 
+/// The text of a `kill` event with id `serial`, carrying `bundle`.
+pub fn kill_event(serial: u64, severity: KillSeverity, bundle: SignedBundle) -> String {
+    let command = KillCommand {
+        severity: severity.into(),
+        target: Some(KillTarget {
+            config: "support-agent".to_owned(),
+            pointer: "/parameters/temperature".to_owned(),
+        }),
+        bundle: Some(bundle),
+    };
+    format!(
+        "id: {serial}\nevent: kill\ndata: {}\n\n",
+        STANDARD.encode(command.encode_to_vec())
+    )
+}
+
+/// One connection of the stub's kill stream, as the test sees it.
+pub struct KillConnection {
+    /// The `Last-Event-ID` it was opened with.
+    pub last_event_id: Option<String>,
+    frames: mpsc::UnboundedSender<String>,
+}
+
+impl KillConnection {
+    /// Send `text` down the stream as it is.
+    pub fn send(&self, text: impl Into<String>) {
+        // A connection the client already dropped takes nothing; the test sees that elsewhere.
+        let _ = self.frames.send(text.into());
+    }
+
+    /// End the stream.
+    pub fn close(self) {
+        drop(self.frames);
+    }
+}
+
 #[derive(Default)]
 struct StubState {
     polls: VecDeque<PollScript>,
     keys_body: Vec<u8>,
     poll_requests: Vec<PollRequest>,
     key_requests: usize,
+    /// Whether kill stream connections are answered `503` instead of opened.
+    refuses_kills: bool,
+    kill_connections: Option<mpsc::UnboundedSender<KillConnection>>,
 }
 
 /// A delivery service on a loopback port that answers polls from a script (`NotModified` once it
-/// runs out) and serves a key list with `ETag` `"keys"`.
+/// runs out), serves a key list whose `ETag` is its length, and opens kill stream connections
+/// that the test writes to.
 pub struct StubDelivery {
     pub addr: SocketAddr,
     state: Arc<Mutex<StubState>>,
+    kill_connections: tokio::sync::Mutex<mpsc::UnboundedReceiver<KillConnection>>,
     task: tokio::task::JoinHandle<()>,
 }
 
 impl StubDelivery {
     pub async fn start(keys_body: Vec<u8>) -> Self {
+        let (connections, kill_connections) = mpsc::unbounded_channel();
         let state = Arc::new(Mutex::new(StubState {
             keys_body,
+            kill_connections: Some(connections),
             ..StubState::default()
         }));
         let app = Router::new()
             .route("/sdk/v1/poll", post(poll))
             .route("/sdk/v1/signing-keys", get(signing_keys))
+            .route("/sdk/v1/environments/{environment}/kills", get(kills))
             .with_state(Arc::clone(&state));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
         let task = tokio::spawn(async move {
             axum::serve(listener, app).await.unwrap();
         });
-        Self { addr, state, task }
+        Self {
+            addr,
+            state,
+            kill_connections: tokio::sync::Mutex::new(kill_connections),
+            task,
+        }
+    }
+
+    /// The next kill stream connection a client opens; waits for it.
+    pub async fn next_kill_connection(&self) -> KillConnection {
+        tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            self.kill_connections.lock().await.recv(),
+        )
+        .await
+        .expect("a kill stream connection opens")
+        .expect("the stub runs")
+    }
+
+    /// Answer kill stream connections `503` while `refuses` holds.
+    pub fn refuse_kills(&self, refuses: bool) {
+        self.state.lock().unwrap().refuses_kills = refuses;
     }
 
     pub fn base_url(&self) -> String {
@@ -287,6 +353,37 @@ async fn signing_keys(State(state): State<Arc<Mutex<StubState>>>, headers: Heade
         return StatusCode::NOT_MODIFIED.into_response();
     }
     ([(header::ETAG, etag)], state.keys_body.clone()).into_response()
+}
+
+async fn kills(State(state): State<Arc<Mutex<StubState>>>, headers: HeaderMap) -> Response {
+    if !is_authorized(&headers) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    let (refuses_kills, connections) = {
+        let state = state.lock().unwrap();
+        (state.refuses_kills, state.kill_connections.clone().unwrap())
+    };
+    if refuses_kills {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    }
+    let (frames, received) = mpsc::unbounded_channel::<String>();
+    let connection = KillConnection {
+        last_event_id: headers
+            .get("last-event-id")
+            .and_then(|value| value.to_str().ok())
+            .map(str::to_owned),
+        frames,
+    };
+    connections.send(connection).unwrap();
+    let body = futures_util::stream::unfold(received, |mut received| async move {
+        let text = received.recv().await?;
+        Some((Ok::<_, std::convert::Infallible>(text), received))
+    });
+    (
+        [(header::CONTENT_TYPE, "text/event-stream")],
+        Body::from_stream(body),
+    )
+        .into_response()
 }
 
 /// A fresh directory under the system temp directory, removed on drop.

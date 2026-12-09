@@ -1,18 +1,24 @@
 //! Bringing the environment's signed bundle to the replica.
 //!
-//! Delivery polls the delivery service, rebuilds deltas, fetches signing keys, and keeps the last
-//! good bundle on disk so a replica starts and serves while the control plane is unreachable.
+//! Delivery polls the delivery service, rebuilds deltas, fetches signing keys, follows the kill
+//! stream, and keeps the last good bundle on disk so a replica starts and serves while the control
+//! plane is unreachable.
 //!
 //! The rules follow the control plane's reference replica: a bundle is held only once it verifies,
 //! is of the replica's environment, and reads into a snapshot; anything refused changes nothing
 //! held.
 
+mod kill_stream;
+mod sse;
 mod state;
 mod store;
 
 use std::{
     path::PathBuf,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
     time::Duration,
 };
 
@@ -31,7 +37,9 @@ use self::{
 use crate::{
     delta::BundleDeltaError,
     verification::{BundleVerificationError, SigningKeyList, VerifiedBundle},
-    wire::{DeltaBundle, FullBundle, PollResponse, SignedBundle, poll_response::Outcome},
+    wire::{
+        DeltaBundle, FullBundle, KillTarget, PollResponse, SignedBundle, poll_response::Outcome,
+    },
 };
 
 /// The poll interval until an answer or a bundle names one, the control plane's default.
@@ -44,6 +52,20 @@ pub const POLL_JITTER_FRACTION: f64 = 0.1;
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// The longest a connection to the delivery service may take to open.
 pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
+/// How often the delivery service sends a heartbeat comment on an idle kill stream.
+pub const KILL_STREAM_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(15);
+/// How long a kill stream connection may send nothing before the replica takes it for lost: a
+/// multiple of [`KILL_STREAM_HEARTBEAT_INTERVAL`], so a late heartbeat does not end a live
+/// connection.
+pub const KILL_STREAM_IDLE_TIMEOUT: Duration = KILL_STREAM_HEARTBEAT_INTERVAL.saturating_mul(3);
+/// How long the kill stream waits before it connects again after a connection that opened, and
+/// before the first retry of one that did not.
+pub const KILL_STREAM_RECONNECT_DELAY: Duration = Duration::from_millis(500);
+/// The longest the kill stream waits between connections that do not open; each failure doubles
+/// the wait up to it.
+pub const KILL_STREAM_MAX_RECONNECT_DELAY: Duration = Duration::from_secs(30);
+/// How many applied kills the replica remembers; older ones are dropped.
+pub const APPLIED_KILLS_KEPT: usize = 256;
 /// The `sdk_name` every poll reports.
 pub const SDK_NAME: &str = "triplecloud-sdk-rust";
 
@@ -61,6 +83,8 @@ pub struct DeliveryOptions {
     sdk_version: String,
     sdk_feature_level: u32,
     clock: fn() -> OffsetDateTime,
+    kill_stream_idle_timeout: Duration,
+    kill_stream_reconnect_delay: Duration,
 }
 
 impl DeliveryOptions {
@@ -84,6 +108,8 @@ impl DeliveryOptions {
             sdk_version: env!("CARGO_PKG_VERSION").to_owned(),
             sdk_feature_level: IMPLEMENTED_FEATURE_LEVEL,
             clock: OffsetDateTime::now_utc,
+            kill_stream_idle_timeout: KILL_STREAM_IDLE_TIMEOUT,
+            kill_stream_reconnect_delay: KILL_STREAM_RECONNECT_DELAY,
         }
     }
 
@@ -98,6 +124,20 @@ impl DeliveryOptions {
     #[must_use]
     pub fn with_clock(mut self, clock: fn() -> OffsetDateTime) -> Self {
         self.clock = clock;
+        self
+    }
+
+    /// Take a kill stream connection that sends nothing for `idle_timeout` for lost, and wait
+    /// `reconnect_delay` before the next connection. Meant for tests and for networks whose
+    /// proxies cut idle streams sooner than the defaults allow.
+    #[must_use]
+    pub const fn with_kill_stream_timing(
+        mut self,
+        idle_timeout: Duration,
+        reconnect_delay: Duration,
+    ) -> Self {
+        self.kill_stream_idle_timeout = idle_timeout;
+        self.kill_stream_reconnect_delay = reconnect_delay;
         self
     }
 
@@ -185,6 +225,64 @@ impl HeldBundle {
     }
 }
 
+/// How urgently a kill drops its item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum KillSeverity {
+    /// Traces that start after the kill no longer see the item; traces in flight keep it.
+    BestEffort,
+    /// Every trace, in flight or not, drops the item from its next LLM call, and a trace it
+    /// interrupts is flagged `tc.killed`. An unspecified or unknown severity is critical.
+    Critical,
+}
+
+/// A kill the replica applied.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AppliedKill {
+    /// The kill's serial, its event id.
+    pub serial: u64,
+    /// How urgently it drops its item.
+    pub severity: KillSeverity,
+    /// The item it drops.
+    pub target: KillTarget,
+    /// Whether the kill's bundle replaced the held one; `false` when the held bundle was already
+    /// at least as new.
+    pub has_swapped: bool,
+    /// When the replica applied it.
+    pub applied_at: OffsetDateTime,
+}
+
+/// What one kill stream frame did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum KillStep {
+    /// A comment, which the service sends on an idle stream.
+    Heartbeat,
+    /// The stream could not say what the replica missed; the replica polled.
+    Resync,
+    /// A frame that is not a kill the contract carries; the replica polled.
+    Unreadable,
+    /// A kill at or below the kill cursor: a poll or an earlier kill already brought it.
+    Ignored {
+        /// The kill's serial.
+        serial: u64,
+        /// The kill cursor it did not exceed.
+        cursor: u64,
+    },
+    /// A kill that was applied and recorded.
+    Applied {
+        /// The kill's serial.
+        serial: u64,
+        /// Whether its bundle replaced the held one.
+        has_swapped: bool,
+    },
+    /// A kill whose bundle was refused; nothing was recorded and the replica polled.
+    Refused {
+        /// The kill's serial.
+        serial: u64,
+        /// Why its bundle was refused.
+        refusal: Refusal,
+    },
+}
+
 /// Why a candidate bundle was not taken. A refused candidate changes nothing held.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Refusal {
@@ -209,6 +307,8 @@ pub enum Refusal {
     IncompleteDisk,
     /// A file of the state directory cannot be read or does not decode.
     UnreadableDisk,
+    /// A kill's bundle is older than the kill.
+    BundleOlderThanKill,
 }
 
 /// What one poll did.
@@ -275,6 +375,10 @@ pub struct DeliveryStatus {
     last_poll_at: Option<OffsetDateTime>,
     poll_interval: Duration,
     disk_refusal: Option<Refusal>,
+    kill_cursor: Option<u64>,
+    last_kill: Option<KillStep>,
+    last_critical_kill: Option<u64>,
+    is_kill_stream_open: bool,
 }
 
 impl DeliveryStatus {
@@ -288,6 +392,10 @@ impl DeliveryStatus {
             last_poll_at: None,
             poll_interval: DEFAULT_POLL_INTERVAL,
             disk_refusal: None,
+            kill_cursor: None,
+            last_kill: None,
+            last_critical_kill: None,
+            is_kill_stream_open: false,
         }
     }
 
@@ -331,6 +439,26 @@ impl DeliveryStatus {
         self.disk_refusal.as_ref()
     }
 
+    /// The serial a kill must exceed to be applied, and the kill stream's `Last-Event-ID`.
+    pub const fn kill_cursor(&self) -> Option<u64> {
+        self.kill_cursor
+    }
+
+    /// The step of the last kill stream frame other than a heartbeat.
+    pub const fn last_kill(&self) -> Option<&KillStep> {
+        self.last_kill.as_ref()
+    }
+
+    /// The serial of the last critical kill applied.
+    pub const fn last_critical_kill(&self) -> Option<u64> {
+        self.last_critical_kill
+    }
+
+    /// Whether the kill stream is connected.
+    pub const fn is_kill_stream_open(&self) -> bool {
+        self.is_kill_stream_open
+    }
+
     /// Whether no bundle was ever held: every parameter serves its code default.
     pub const fn is_safe_mode(&self) -> bool {
         self.serial.is_none()
@@ -356,6 +484,9 @@ struct Shared {
     http: reqwest::Client,
     state: Mutex<DeliveryState>,
     held: ArcSwapOption<HeldBundle>,
+    /// The serial of the last critical kill applied, plus one; zero for none. Stored after the
+    /// held bundle, so a reader that sees a kill loads a bundle at least as new as the kill's.
+    critical_kill: AtomicU64,
     status: watch::Sender<DeliveryStatus>,
     /// Held across a write, so writes do not interleave and each stores what the state holds
     /// once it is taken.
@@ -392,6 +523,7 @@ impl BundleDelivery {
                 http,
                 state: Mutex::new(DeliveryState::default()),
                 held: ArcSwapOption::empty(),
+                critical_kill: AtomicU64::new(0),
                 status: watch::Sender::new(DeliveryStatus::new()),
                 store,
             }),
@@ -405,6 +537,22 @@ impl BundleDelivery {
     /// The held bundle; `None` in safe mode. A lock-free read, meant for every LLM call.
     pub fn held(&self) -> Option<Arc<HeldBundle>> {
         self.shared.held.load_full()
+    }
+
+    /// The serial of the last critical kill applied; `None` before the first. A lock-free read,
+    /// meant for every LLM call: a trace that saw another value at its start drops what the kill
+    /// targets by reading [`Self::held`] again, which is at least as new as the kill's bundle.
+    pub fn last_critical_kill(&self) -> Option<u64> {
+        self.shared
+            .critical_kill
+            .load(Ordering::Acquire)
+            .checked_sub(1)
+    }
+
+    /// The kills applied, oldest first, at most [`APPLIED_KILLS_KEPT`]: a kill that a poll
+    /// brought before the stream did is not among them.
+    pub fn applied_kills(&self) -> Vec<AppliedKill> {
+        self.shared.lock_state().applied_kills()
     }
 
     /// The options delivery runs with.
@@ -436,21 +584,32 @@ impl BundleDelivery {
         tokio::spawn(async move {
             loop {
                 let interval = shared.status.borrow().poll_interval;
-                tokio::time::sleep(Self::jittered(interval)).await;
+                tokio::time::sleep(jittered(interval)).await;
                 shared.poll().await;
             }
         })
     }
 
-    /// `interval` moved by a random share of at most [`POLL_JITTER_FRACTION`] either way.
-    fn jittered(interval: Duration) -> Duration {
-        let mut bytes = [0; 4];
-        // Without randomness the wait is simply unmoved; jitter only spreads load.
-        let draw = getrandom::fill(&mut bytes).map_or(0.5, |()| {
-            f64::from(u32::from_le_bytes(bytes)) / f64::from(u32::MAX)
-        });
-        interval.mul_f64((2.0f64.mul_add(draw, -1.0)).mul_add(POLL_JITTER_FRACTION, 1.0))
+    /// Follow the environment's kill stream, until the returned task is aborted:
+    /// `GET /sdk/v1/environments/{environment}/kills` with `Last-Event-ID` = the kill cursor.
+    ///
+    /// A kill above the cursor whose bundle passes acceptance is applied: its bundle replaces the
+    /// held one when newer, and the kill is recorded with its severity. A `resync` event, an
+    /// unreadable frame and a refused kill make the replica poll at once. A connection that
+    /// sends nothing for three heartbeat intervals is dropped and opened again.
+    pub fn spawn_kill_stream(&self) -> JoinHandle<()> {
+        tokio::spawn(Arc::clone(&self.shared).follow_kill_stream())
     }
+}
+
+/// `interval` moved by a random share of at most [`POLL_JITTER_FRACTION`] either way.
+fn jittered(interval: Duration) -> Duration {
+    let mut bytes = [0; 4];
+    // Without randomness the wait is simply unmoved; jitter only spreads load.
+    let draw = getrandom::fill(&mut bytes).map_or(0.5, |()| {
+        f64::from(u32::from_le_bytes(bytes)) / f64::from(u32::MAX)
+    });
+    interval.mul_f64((2.0f64.mul_add(draw, -1.0)).mul_add(POLL_JITTER_FRACTION, 1.0))
 }
 
 impl Shared {
@@ -472,13 +631,21 @@ impl Shared {
 
     fn publish(&self, state: &DeliveryState) {
         let held = state.held();
+        let kill_cursor = state.kill_cursor();
+        let last_critical_kill = state.last_critical_kill();
         self.status.send_modify(|status| {
             status.serial = held.as_ref().map(|held| held.serial());
             status.origin = held.as_ref().map(|held| held.origin);
             status.applied_at = held.as_ref().map(|held| held.applied_at);
             status.expires_at = held.as_ref().map(|held| held.bundle.expires_at());
+            status.kill_cursor = kill_cursor;
+            status.last_critical_kill = last_critical_kill;
         });
         self.held.store(held);
+        self.critical_kill.store(
+            last_critical_kill.map_or(0, |serial| serial.saturating_add(1)),
+            Ordering::Release,
+        );
     }
 
     fn url(&self, path: &str) -> String {

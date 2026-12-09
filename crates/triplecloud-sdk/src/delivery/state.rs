@@ -1,17 +1,21 @@
-//! What a runtime holds of its environment's bundles, and the rules by which a candidate bundle
-//! or a poll answer changes it. No I/O: the driver in the parent module fetches and stores.
+//! What a runtime holds of its environment's bundles, and the rules by which a candidate bundle,
+//! a poll answer or a kill changes it. No I/O: the driver in the parent module fetches and stores.
 
-use std::sync::Arc;
+use std::{collections::VecDeque, sync::Arc};
 
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use prost::Message as _;
 use time::OffsetDateTime;
 use triplecloud_evaluator::snapshot::Snapshot;
 
-use super::{BundleOrigin, DeliveryForm, DeliveryOptions, HeldBundle, KeyFetch, PollStep, Refusal};
+use super::{
+    APPLIED_KILLS_KEPT, AppliedKill, BundleOrigin, DeliveryForm, DeliveryOptions, HeldBundle,
+    KeyFetch, KillSeverity, KillStep, PollStep, Refusal, sse::SseFrame,
+};
 use crate::{
     delta::apply_bundle_delta,
     verification::{BundleVerificationError, SigningKeyList, verify_bundle},
-    wire::{BundleDelta, PollRequest, SignedBundle},
+    wire::{self, BundleDelta, KillCommand, KillTarget, PollRequest, SignedBundle},
 };
 
 /// A poll answer resolved against the held bundle and keys, which the state has not taken yet.
@@ -35,6 +39,45 @@ pub(super) struct FetchedKeys {
     pub(super) etag: Option<String>,
 }
 
+/// A kill read off the stream, before its bundle is judged.
+pub(super) struct ReceivedKill {
+    pub(super) serial: u64,
+    pub(super) severity: KillSeverity,
+    pub(super) target: KillTarget,
+}
+
+impl ReceivedKill {
+    /// The kill of a `kill` frame and the bundle it carries; `None` when the id is not a serial,
+    /// or the data is not the base64 of a `KillCommand` with a target and a bundle.
+    pub(super) fn from_frame(frame: &SseFrame) -> Option<(Self, SignedBundle)> {
+        let serial = serial_of_event_id(frame.id.as_deref()?)?;
+        let bytes = STANDARD.decode(&frame.data).ok()?;
+        let command = KillCommand::decode(bytes.as_slice()).ok()?;
+        let severity = match wire::KillSeverity::try_from(command.severity) {
+            Ok(wire::KillSeverity::BestEffort) => KillSeverity::BestEffort,
+            // The wire treats an unspecified severity as critical; a severity this runtime does
+            // not know is dropped no less urgently.
+            Ok(wire::KillSeverity::Critical | wire::KillSeverity::Unspecified) | Err(_) => {
+                KillSeverity::Critical
+            }
+        };
+        let kill = Self {
+            serial,
+            severity,
+            target: command.target?,
+        };
+        Some((kill, command.bundle?))
+    }
+}
+
+/// The serial an event id spells: ASCII digits only, and not zero.
+fn serial_of_event_id(text: &str) -> Option<u64> {
+    if text.is_empty() || !text.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    text.parse().ok().filter(|serial| *serial > 0)
+}
+
 /// What the state directory is to hold, read from the state at one instant.
 pub(super) struct FilesToStore {
     /// The body of the last key list; `None` when none was taken, or when it lacks the key of the
@@ -44,11 +87,16 @@ pub(super) struct FilesToStore {
     pub(super) bundle: Option<SignedBundle>,
 }
 
-/// The held bundle, the `ETag` the next poll sends, and the keys bundles are verified with.
+/// The held bundle, the `ETag` the next poll sends, the keys bundles are verified with, and the
+/// serials the kill cursor is made of.
 #[derive(Default)]
 pub(super) struct DeliveryState {
     held: Option<Arc<HeldBundle>>,
     etag: Option<String>,
+    last_applied_kill: Option<u64>,
+    last_polled_serial: Option<u64>,
+    applied_kills: VecDeque<AppliedKill>,
+    last_critical_kill: Option<u64>,
     keys: SigningKeyList,
     /// The body of the last `200` key list, which the state directory stores as served.
     signing_keys_body: Option<Vec<u8>>,
@@ -59,6 +107,16 @@ impl DeliveryState {
     /// The held bundle.
     pub(super) fn held(&self) -> Option<Arc<HeldBundle>> {
         self.held.clone()
+    }
+
+    /// The kills applied, oldest first, at most [`APPLIED_KILLS_KEPT`].
+    pub(super) fn applied_kills(&self) -> Vec<AppliedKill> {
+        self.applied_kills.iter().cloned().collect()
+    }
+
+    /// The serial of the last critical kill applied.
+    pub(super) const fn last_critical_kill(&self) -> Option<u64> {
+        self.last_critical_kill
     }
 
     /// The `ETag` of the last key list, for `If-None-Match`.
@@ -109,6 +167,7 @@ impl DeliveryState {
         let held = Self::accept_with_keys(&envelope, &keys, options, BundleOrigin::Disk)?;
         self.keys = keys;
         self.signing_keys_body = Some(signing_keys);
+        self.last_polled_serial = Some(held.serial());
         self.held = Some(Arc::new(held));
         Ok(())
     }
@@ -219,8 +278,92 @@ impl DeliveryState {
             };
         }
         let serial = bundle.serial();
+        // A re-sign brings no change, so it leaves the kill cursor where it is (see `kill_cursor`).
+        if self.held.as_ref().is_none_or(|held| serial > held.serial()) {
+            self.last_polled_serial = Some(serial);
+        }
         self.held = Some(bundle);
         self.etag = Some(etag).filter(|etag| !etag.is_empty());
         PollStep::Applied { serial, delivery }
+    }
+
+    /// The higher of the last applied kill's serial and the serial of the last bundle that a poll
+    /// brought as a change (above the held serial, or with nothing held) or the state directory
+    /// gave at start; `None` when there is neither. The kill stream's `Last-Event-ID`.
+    ///
+    /// Kills that commit together carry the same latest bundle, so the held serial would drop
+    /// every such kill after the first: the cursor counts kills, not bundles. For the same reason
+    /// a polled re-sign of the held serial leaves the cursor: after a kill swap clears the `ETag`,
+    /// the next poll brings that bundle back, and it must not pass the kills that share it.
+    pub(super) fn kill_cursor(&self) -> Option<u64> {
+        self.last_applied_kill.max(self.last_polled_serial)
+    }
+
+    /// The step of a kill at or below the kill cursor, which is ignored; `None` for one above it.
+    pub(super) fn ignored_kill(&self, serial: u64) -> Option<KillStep> {
+        let cursor = self.kill_cursor()?;
+        (serial <= cursor).then_some(KillStep::Ignored { serial, cursor })
+    }
+
+    /// Take a kill whose bundle passed acceptance. It is ignored at or below the kill cursor,
+    /// which may have moved since the frame was read, and refused when its bundle is older than
+    /// the kill. Otherwise it is recorded with its severity at `now`, and its bundle replaces the
+    /// held one when it is newer, clearing the `ETag` so the next poll asks for the whole bundle.
+    pub(super) fn take_kill(
+        &mut self,
+        kill: ReceivedKill,
+        accepted: HeldBundle,
+        now: OffsetDateTime,
+    ) -> KillStep {
+        if let Some(ignored) = self.ignored_kill(kill.serial) {
+            return ignored;
+        }
+        if accepted.serial() < kill.serial {
+            return KillStep::Refused {
+                serial: kill.serial,
+                refusal: Refusal::BundleOlderThanKill,
+            };
+        }
+        let has_swapped = self
+            .held
+            .as_ref()
+            .is_none_or(|held| accepted.serial() > held.serial());
+        if has_swapped {
+            self.held = Some(Arc::new(accepted));
+            self.etag = None;
+        }
+        self.last_applied_kill = Some(kill.serial);
+        if kill.severity == KillSeverity::Critical {
+            self.last_critical_kill = Some(kill.serial);
+        }
+        if self.applied_kills.len() == APPLIED_KILLS_KEPT {
+            self.applied_kills.pop_front();
+        }
+        self.applied_kills.push_back(AppliedKill {
+            serial: kill.serial,
+            severity: kill.severity,
+            target: kill.target,
+            has_swapped,
+            applied_at: now,
+        });
+        KillStep::Applied {
+            serial: kill.serial,
+            has_swapped,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::serial_of_event_id;
+
+    #[test]
+    fn an_event_id_is_a_serial_only_when_it_is_digits_above_zero() {
+        assert_eq!(serial_of_event_id("42"), Some(42));
+        assert_eq!(serial_of_event_id("0"), None);
+        assert_eq!(serial_of_event_id("+7"), None);
+        assert_eq!(serial_of_event_id(" 7"), None);
+        assert_eq!(serial_of_event_id(""), None);
+        assert_eq!(serial_of_event_id("18446744073709551616"), None);
     }
 }
