@@ -13,12 +13,12 @@ use std::{collections::BTreeMap, fmt};
 use schemars::{JsonSchema, Schema, SchemaGenerator, generate::SchemaSettings};
 use serde::{Serialize, de::DeserializeOwned};
 use serde_json::{Map, Value};
-use triplecloud_evaluator::evaluation::ConfigOutcome;
 
 pub use self::own::{
     Endpoint, EndpointPools, Guards, ModelPrice, Prices, RateLimit, RateLimits, RetryBudget,
     SdkParameters, ToolMode, ToolModes,
 };
+use crate::decision::ServedConfig;
 
 /// The prefix of the SDK's own parameter names; a declaration of the customer's that starts with
 /// it is refused.
@@ -116,24 +116,22 @@ where
         self.is_prompt
     }
 
-    /// The value a call is served from `decision`, the outcome the call's evaluation gave this
-    /// parameter's config: the override when there is one and it reads into `T`, otherwise the
-    /// default. `None` is a call with no decision, as in safe mode.
-    pub fn read(&self, decision: Option<&ConfigOutcome<'_>>) -> ParameterValue<T> {
-        let raw = match decision {
+    /// The value a call is served from `served`, what the call was served for this parameter's
+    /// config: the override when there is one and it reads into `T`, otherwise the default.
+    /// `None` is a call with no decision, as in safe mode.
+    pub fn read(&self, served: Option<&ServedConfig>) -> ParameterValue<T> {
+        let evaluated = match served {
             None => return self.served_default(DefaultReason::NoDecision),
-            Some(ConfigOutcome::NotInBundle) => {
+            Some(ServedConfig::NotInBundle) => {
                 return self.served_default(DefaultReason::NotInBundle);
             }
-            Some(ConfigOutcome::InvalidDocument(_)) => {
+            Some(ServedConfig::InvalidDocument { .. }) => {
                 return self.served_default(DefaultReason::InvalidDocument);
             }
-            Some(ConfigOutcome::Evaluated(evaluated)) => {
-                let Some(raw) = evaluated.overrides().get(self.name.as_str()) else {
-                    return self.served_default(DefaultReason::NotOverridden);
-                };
-                *raw
-            }
+            Some(ServedConfig::Evaluated(evaluated)) => evaluated,
+        };
+        let Some(raw) = evaluated.overrides().get(self.name.as_str()) else {
+            return self.served_default(DefaultReason::NotOverridden);
         };
         serde_json::from_str(raw.get()).map_or_else(
             |_| self.served_default(DefaultReason::OverrideMismatch),
@@ -326,7 +324,7 @@ impl ParameterSet {
         let mut properties = Map::new();
         for (name, declared) in &self.declared {
             let mut schema = match &declared.schema {
-                SchemaSource::Generated(generate) => object_schema(generate(&mut generator)),
+                SchemaSource::Generated(generate) => Self::object_schema(generate(&mut generator)),
                 SchemaSource::Explicit(schema) => schema.clone(),
             };
             schema.insert("default".to_owned(), declared.default.clone());
@@ -349,14 +347,14 @@ impl ParameterSet {
         }
         Value::Object(document)
     }
-}
 
-/// `schema` as an object, so a default and markers can sit beside its keywords: `true` is `{}`
-/// and `false` is `{"not": {}}`.
-fn object_schema(schema: Schema) -> Map<String, Value> {
-    match schema.to_value() {
-        Value::Object(object) => object,
-        Value::Bool(false) => Map::from_iter([("not".to_owned(), Value::Object(Map::new()))]),
-        _ => Map::new(),
+    /// `schema` as an object, so a default and markers can sit beside its keywords: `true` is
+    /// `{}` and `false` is `{"not": {}}`.
+    fn object_schema(schema: Schema) -> Map<String, Value> {
+        match schema.to_value() {
+            Value::Object(object) => object,
+            Value::Bool(false) => Map::from_iter([("not".to_owned(), Value::Object(Map::new()))]),
+            _ => Map::new(),
+        }
     }
 }
