@@ -47,6 +47,9 @@ getrandom = "0.3"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream"] }
 # The runtime's background tasks (poll loop, kill stream) and file I/O off the reactor.
 tokio = { version = "1", features = ["rt", "sync", "time", "fs"] }
+# The trace context a scope is keyed by and the W3C Baggage a session ticket travels in; spans,
+# span events and log records later. The API only: the customer installs the SDK and exporter.
+opentelemetry = { version = "0.33", default-features = false, features = ["trace", "logs"] }
 # The JSON Schema of declared parameters.
 schemars = "1"
 # The stub delivery service of the runtime's tests.

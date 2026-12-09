@@ -22,6 +22,7 @@ triplecloud-evaluator.workspace = true
 
 arc-swap.workspace = true
 getrandom.workspace = true
+opentelemetry.workspace = true
 reqwest.workspace = true
 tokio.workspace = true
 schemars.workspace = true
