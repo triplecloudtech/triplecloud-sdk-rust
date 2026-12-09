@@ -7,5 +7,6 @@
 
 pub mod delivery;
 pub mod delta;
+pub mod parameters;
 pub mod verification;
 pub mod wire;

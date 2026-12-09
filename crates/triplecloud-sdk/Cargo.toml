@@ -24,10 +24,12 @@ arc-swap.workspace = true
 getrandom.workspace = true
 reqwest.workspace = true
 tokio.workspace = true
+schemars.workspace = true
 
 [dev-dependencies]
 axum.workspace = true
 futures-util.workspace = true
+jsonschema.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "test-util"] }
 
 [build-dependencies]

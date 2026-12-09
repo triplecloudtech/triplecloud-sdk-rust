@@ -47,10 +47,14 @@ getrandom = "0.3"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream"] }
 # The runtime's background tasks (poll loop, kill stream) and file I/O off the reactor.
 tokio = { version = "1", features = ["rt", "sync", "time", "fs"] }
+# The JSON Schema of declared parameters.
+schemars = "1"
 # The stub delivery service of the runtime's tests.
 axum = "0.8"
 # The body of the stub's kill stream.
 futures-util = { version = "0.3", default-features = false }
+# Checks an exported schema as the control plane does when CI publishes it.
+jsonschema = { version = "0.65", default-features = false }
 
 triplecloud-evaluator = { path = "crates/triplecloud-evaluator" }
 
