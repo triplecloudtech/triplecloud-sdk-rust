@@ -1,0 +1,78 @@
+// The signed bundle of one environment's live agent configs: what a release compiles, signs and
+// stores, and what an agent reads. The wire contract of the config registry's bundles.
+
+syntax = "proto3";
+
+package triplecloud.agent_config.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+// The live configs of one environment of one workspace at one release. Its bytes are stored as compiled and are never rewritten.
+message BundlePayload {
+  // The position of this bundle in its environment. It rises by one per release that went live in the workspace and environment, and the first bundle of an environment is 1.
+  uint64 serial = 1;
+
+  // The workspace this bundle belongs to, as the lowercase hyphenated UUID text of the workspace id.
+  string workspace_id = 2;
+
+  // The slug of the environment this bundle belongs to. Serials are counted per workspace and environment.
+  string environment = 3;
+
+  // The database clock when this bundle was compiled, in the transaction that moved the environment pointer, so at or after the move. It is always set.
+  google.protobuf.Timestamp compiled_at = 4;
+
+  // The configs live in the environment, sorted ascending by the UTF-8 bytes of the name and unique by name. A config that is not live there is not listed.
+  repeated ConfigOverrides configs = 5;
+
+  // How long a replica waits between polls, in whole seconds. It is always set from this field on; a bundle that lacks it means the default of the service.
+  google.protobuf.Duration poll_interval = 6;
+
+  // The lowest SDK feature level that may apply this bundle: the highest level among the features its configs use. 0 or absent means no minimum. An SDK whose level is below it refuses the bundle and keeps its last good one.
+  uint32 min_sdk_feature_level = 7;
+}
+
+// One config as the environment serves it: the overrides of its live version.
+message ConfigOverrides {
+  // The name of the config, unique within the bundle.
+  string name = 1;
+
+  // The id of the live version of the config: the lowercase hex SHA-256 of its document bytes.
+  string version_id = 2;
+
+  // The RFC 8785 canonical JSON of the version: a JSON object with exactly the keys parameters, an object of overrides keyed by parameter name, and studies, an array, both always present. It carries overrides only and no defaults, and its lowercase hex SHA-256 is the version id.
+  bytes document = 3;
+
+  // The versions that end user organizations are pinned to instead of the live one, sorted ascending by the UTF-8 bytes of the end user org id and unique by it. An evaluator serving a request whose end user org id equals one listed, byte for byte, serves that pin's document in place of this config's. Every other request, and a request without an end user org id, gets this config's document. Only configs live in the environment carry pins, and a pin may name the live version itself.
+  repeated PinnedOverrides pins = 4;
+}
+
+// The version one end user organization is pinned to, in place of the live version of a config. The crate triplecloud-evaluator of the triplecloud-sdk-rust repository is the reference algorithm.
+message PinnedOverrides {
+  // The customer's own id of the end user's organization the pin applies to, 1 to 128 ASCII characters from ! to ~ with no spaces, compared byte for byte and case-sensitive. It is unique within the pins of a config.
+  string end_user_org_id = 1;
+
+  // The id of the pinned version: the lowercase hex SHA-256 of its document bytes.
+  string version_id = 2;
+
+  // The RFC 8785 canonical JSON of the pinned version, with the same top-level shape, a JSON object with exactly the keys parameters and studies, both always present, and the same overrides-only rule as the document of the config.
+  bytes document = 3;
+}
+
+// The delivery envelope of a bundle: its payload and the signature of the workspace that vouches for it. A verifier accepts a bundle only when key_id names a key of its own workspace that is valid now, a retired key staying valid only until its valid_until in the key list; the signature verifies over the signing input; now is before expires_at; the decoded payload carries a workspace_id equal to the verifier's own workspace; and its min_sdk_feature_level is not above the feature level the verifier implements. The level is judged only after the signature, like expiry. The function verify_bundle of the trust agent config crate is the reference algorithm and fixes the order of these checks.
+message SignedBundle {
+  // The BundlePayload bytes exactly as compiled. A verifier checks them as they are and decodes them only after the signature verifies. A re-sign never changes them.
+  bytes payload = 1;
+
+  // The id of the workspace key that made the signature, as the lowercase hyphenated UUID text. It names a key the key list of the workspace holds, and a bundle naming any other key is rejected.
+  string key_id = 2;
+
+  // The instant the signature was made, at whole microseconds.
+  google.protobuf.Timestamp signed_at = 3;
+
+  // The end of the lifetime of the signature, which is signed_at plus a fixed lifetime. A bundle is accepted only before this instant.
+  google.protobuf.Timestamp expires_at = 4;
+
+  // The Ed25519 signature, 64 bytes, over the signing input. The signing input is the ASCII text triplecloud.agent_config.v1.SignedBundle followed by one zero byte, then the UTF-8 byte length of key_id as an unsigned 32 bit big-endian number followed by those bytes, then seconds of signed_at as a signed 64 bit big-endian number followed by nanos of signed_at as an unsigned 32 bit big-endian number, then the same two numbers for expires_at, then the byte length of payload as an unsigned 64 bit big-endian number followed by the payload bytes. A verifier refuses a timestamp whose nanos lies outside zero up to but not including one billion. A re-sign changes key_id, signed_at, expires_at and signature, and never the payload.
+  bytes signature = 5;
+}

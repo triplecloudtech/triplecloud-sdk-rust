@@ -1,0 +1,36 @@
+{
+  "salt": "uniformity-v1",
+  "workspace_id": "ws_uniformity",
+  "id_count": 100000,
+  "slot_count": 10000,
+  "statistic": "chi-square = sum over slots of (observed - expected)^2 / expected, with expected = id_count / slot_count",
+  "chi_square_critical_value": "Wilson-Hilferty approximation of the 0.999 quantile (upper-tail p = 0.001) of the chi-square distribution with 9999 degrees of freedom (scipy was not available): k * (1 - 2/(9k) + z * sqrt(2/(9k)))^3, k = 9999, z = 3.090232306167813",
+  "max_chi_square": 10441.7,
+  "units": [
+    {
+      "unit": "end_user",
+      "id_template": "user-{index}",
+      "sum_squared_deviation": 97784
+    },
+    {
+      "unit": "end_user_org",
+      "id_template": "org-{index}",
+      "sum_squared_deviation": 99012
+    },
+    {
+      "unit": "session",
+      "id_template": "session-{index}",
+      "sum_squared_deviation": 99882
+    },
+    {
+      "unit": "trace",
+      "id_template": "trace-{index}",
+      "sum_squared_deviation": 98268
+    },
+    {
+      "unit": "llm_request",
+      "id_template": "trace-{index}/0",
+      "sum_squared_deviation": 99272
+    }
+  ]
+}

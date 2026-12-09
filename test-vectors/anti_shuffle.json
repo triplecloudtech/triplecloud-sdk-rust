@@ -1,0 +1,26 @@
+{
+  "salt": "ramp-v1",
+  "workspace_id": "ws_ramp",
+  "unit": "end_user",
+  "id_template": "user-{index}",
+  "id_count": 100000,
+  "treatment_start": 0,
+  "control_start": 5000,
+  "steps": [
+    {
+      "width": 100,
+      "treatment_count": 1000,
+      "control_count": 962
+    },
+    {
+      "width": 500,
+      "treatment_count": 4915,
+      "control_count": 5073
+    },
+    {
+      "width": 5000,
+      "treatment_count": 50001,
+      "control_count": 49999
+    }
+  ]
+}

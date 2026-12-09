@@ -1,0 +1,10 @@
+edition = "2024"
+max_width = 100
+reorder_imports = true
+use_field_init_shorthand = true
+newline_style = "Unix"
+
+# Nightly-only options below — ignored with a warning on stable rustfmt,
+# applied when contributors run `cargo +nightly fmt`.
+imports_granularity = "Crate"
+group_imports = "StdExternalCrate"

@@ -1,0 +1,1208 @@
+{
+  "bundles": {
+    "studies": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": [
+        {
+          "name": "assistant",
+          "version_id": "assistant-live",
+          "document": {
+            "parameters": {
+              "model": "base",
+              "temperature": 0.5,
+              "tone": "long"
+            },
+            "studies": [
+              {
+                "name": "planner-model",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "planner-v1",
+                "fallback": {
+                  "chain": [
+                    "end_user",
+                    "session"
+                  ]
+                },
+                "arms": [
+                  {
+                    "name": "control",
+                    "slots": [
+                      0,
+                      5000
+                    ],
+                    "parameters": {}
+                  },
+                  {
+                    "name": "treatment",
+                    "slots": [
+                      5000,
+                      10000
+                    ],
+                    "parameters": {
+                      "model": "o5"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "tone",
+                "unit": "session",
+                "layer": "writer",
+                "salt": "writer-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "short",
+                    "slots": [
+                      0,
+                      2000
+                    ],
+                    "parameters": {
+                      "tone": "short"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "per-call",
+                "unit": "llm_request",
+                "layer": "calls",
+                "salt": "calls-v1",
+                "fallback": {
+                  "chain": [
+                    "llm_request",
+                    "trace"
+                  ]
+                },
+                "arms": [
+                  {
+                    "name": "hot",
+                    "slots": [
+                      0,
+                      5000
+                    ],
+                    "parameters": {
+                      "temperature": 1.5
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "pins": [
+            {
+              "end_user_org_id": "acme",
+              "version_id": "assistant-acme",
+              "document": {
+                "parameters": {
+                  "model": "pinned"
+                },
+                "studies": []
+              }
+            },
+            {
+              "end_user_org_id": "broken-org",
+              "version_id": "assistant-broken-org",
+              "document": {
+                "parameters": {
+                  "model": "broken"
+                },
+                "studies": [
+                  {
+                    "name": "one",
+                    "unit": "end_user",
+                    "layer": "planner",
+                    "salt": "salt-a",
+                    "fallback": {
+                      "exclude": true
+                    },
+                    "arms": [
+                      {
+                        "name": "a",
+                        "slots": [
+                          0,
+                          5000
+                        ],
+                        "parameters": {}
+                      }
+                    ]
+                  },
+                  {
+                    "name": "two",
+                    "unit": "end_user",
+                    "layer": "planner",
+                    "salt": "salt-b",
+                    "fallback": {
+                      "exclude": true
+                    },
+                    "arms": [
+                      {
+                        "name": "b",
+                        "slots": [
+                          5000,
+                          10000
+                        ],
+                        "parameters": {}
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "layered",
+          "version_id": "layered-live",
+          "document": {
+            "parameters": {
+              "p": 0
+            },
+            "studies": [
+              {
+                "name": "first",
+                "unit": "session",
+                "layer": "shared",
+                "salt": "shared-v1",
+                "fallback": {
+                  "chain": [
+                    "session",
+                    "end_user"
+                  ]
+                },
+                "arms": [
+                  {
+                    "name": "a",
+                    "slots": [
+                      0,
+                      5000
+                    ],
+                    "parameters": {
+                      "p": 1
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "second",
+                "unit": "session",
+                "layer": "shared",
+                "salt": "shared-v1",
+                "fallback": {
+                  "chain": [
+                    "session",
+                    "trace"
+                  ]
+                },
+                "arms": [
+                  {
+                    "name": "b",
+                    "slots": [
+                      5000,
+                      10000
+                    ],
+                    "parameters": {
+                      "p": 2,
+                      "q": 2
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "limits",
+          "version_id": "limits-live",
+          "document_text": "{\"parameters\": {\"limit\": 1}, \"studies\": [{\"name\": \"big\", \"unit\": \"end_user\", \"layer\": \"limits\", \"salt\": \"limits-v1\", \"fallback\": {\"exclude\": true}, \"arms\": [{\"name\": \"huge\", \"slots\": [0, 10000], \"parameters\": {\"limit\": 123456789012345678901234567890}}]}]}"
+        },
+        {
+          "name": "broken",
+          "version_id": "broken-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "one",
+                "unit": "trace",
+                "layer": "l",
+                "salt": "x",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "a",
+                    "slots": [
+                      0,
+                      5000
+                    ],
+                    "parameters": {}
+                  }
+                ]
+              },
+              {
+                "name": "two",
+                "unit": "trace",
+                "layer": "l",
+                "salt": "x",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "b",
+                    "slots": [
+                      4999,
+                      10000
+                    ],
+                    "parameters": {}
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "plain",
+          "version_id": "plain-live",
+          "document": {
+            "parameters": {
+              "marker": "plain"
+            },
+            "studies": []
+          }
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "every study assigned from a full context",
+      "bundle": "studies",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-2",
+        "end_user_org_id": "other-org",
+        "session_id": "session-11",
+        "trace_id": "trace-3",
+        "call_sequence": 1
+      },
+      "expect": [
+        {
+          "name": "assistant",
+          "outcome": "evaluated",
+          "version_id": "assistant-live",
+          "is_pinned": false,
+          "overrides": {
+            "model": "o5",
+            "temperature": 1.5,
+            "tone": "short"
+          },
+          "studies": [
+            {
+              "study": "planner-model",
+              "layer": "planner",
+              "unit": "end_user",
+              "arm": "treatment",
+              "reason": "assigned"
+            },
+            {
+              "study": "tone",
+              "layer": "writer",
+              "unit": "session",
+              "arm": "short",
+              "reason": "assigned"
+            },
+            {
+              "study": "per-call",
+              "layer": "calls",
+              "unit": "llm_request",
+              "arm": "hot",
+              "reason": "assigned"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a context with every field missing leaves every study without a unit",
+      "bundle": "studies",
+      "configs": [
+        "assistant"
+      ],
+      "context": {},
+      "expect": [
+        {
+          "name": "assistant",
+          "outcome": "evaluated",
+          "version_id": "assistant-live",
+          "is_pinned": false,
+          "overrides": {
+            "model": "base",
+            "temperature": 0.5,
+            "tone": "long"
+          },
+          "studies": [
+            {
+              "study": "planner-model",
+              "layer": "planner",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            },
+            {
+              "study": "tone",
+              "layer": "writer",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            },
+            {
+              "study": "per-call",
+              "layer": "calls",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "empty strings count as missing",
+      "bundle": "studies",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "",
+        "session_id": "",
+        "trace_id": ""
+      },
+      "expect": [
+        {
+          "name": "assistant",
+          "outcome": "evaluated",
+          "version_id": "assistant-live",
+          "is_pinned": false,
+          "overrides": {
+            "model": "base",
+            "temperature": 0.5,
+            "tone": "long"
+          },
+          "studies": [
+            {
+              "study": "planner-model",
+              "layer": "planner",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            },
+            {
+              "study": "tone",
+              "layer": "writer",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            },
+            {
+              "study": "per-call",
+              "layer": "calls",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a chain hashes a later unit when its head is missing",
+      "bundle": "studies",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "session_id": "session-0"
+      },
+      "expect": [
+        {
+          "name": "assistant",
+          "outcome": "evaluated",
+          "version_id": "assistant-live",
+          "is_pinned": false,
+          "overrides": {
+            "model": "base",
+            "temperature": 0.5,
+            "tone": "long"
+          },
+          "studies": [
+            {
+              "study": "planner-model",
+              "layer": "planner",
+              "unit": "session",
+              "arm": "control",
+              "reason": "assigned"
+            },
+            {
+              "study": "tone",
+              "layer": "writer",
+              "unit": "session",
+              "arm": null,
+              "reason": "no_arm"
+            },
+            {
+              "study": "per-call",
+              "layer": "calls",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "exclude leaves a study out when its unit is missing",
+      "bundle": "studies",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-0"
+      },
+      "expect": [
+        {
+          "name": "assistant",
+          "outcome": "evaluated",
+          "version_id": "assistant-live",
+          "is_pinned": false,
+          "overrides": {
+            "model": "base",
+            "temperature": 0.5,
+            "tone": "long"
+          },
+          "studies": [
+            {
+              "study": "planner-model",
+              "layer": "planner",
+              "unit": "end_user",
+              "arm": "control",
+              "reason": "assigned"
+            },
+            {
+              "study": "tone",
+              "layer": "writer",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            },
+            {
+              "study": "per-call",
+              "layer": "calls",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a slot in no arm gets no arm",
+      "bundle": "studies",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-0",
+        "session_id": "session-0"
+      },
+      "expect": [
+        {
+          "name": "assistant",
+          "outcome": "evaluated",
+          "version_id": "assistant-live",
+          "is_pinned": false,
+          "overrides": {
+            "model": "base",
+            "temperature": 0.5,
+            "tone": "long"
+          },
+          "studies": [
+            {
+              "study": "planner-model",
+              "layer": "planner",
+              "unit": "end_user",
+              "arm": "control",
+              "reason": "assigned"
+            },
+            {
+              "study": "tone",
+              "layer": "writer",
+              "unit": "session",
+              "arm": null,
+              "reason": "no_arm"
+            },
+            {
+              "study": "per-call",
+              "layer": "calls",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "llm_request with both parts is hashed as the request",
+      "bundle": "studies",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "trace_id": "trace-3",
+        "call_sequence": 1
+      },
+      "expect": [
+        {
+          "name": "assistant",
+          "outcome": "evaluated",
+          "version_id": "assistant-live",
+          "is_pinned": false,
+          "overrides": {
+            "model": "base",
+            "temperature": 1.5,
+            "tone": "long"
+          },
+          "studies": [
+            {
+              "study": "planner-model",
+              "layer": "planner",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            },
+            {
+              "study": "tone",
+              "layer": "writer",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            },
+            {
+              "study": "per-call",
+              "layer": "calls",
+              "unit": "llm_request",
+              "arm": "hot",
+              "reason": "assigned"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "llm_request without a call sequence falls through to the trace",
+      "bundle": "studies",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "trace_id": "trace-0"
+      },
+      "expect": [
+        {
+          "name": "assistant",
+          "outcome": "evaluated",
+          "version_id": "assistant-live",
+          "is_pinned": false,
+          "overrides": {
+            "model": "base",
+            "temperature": 1.5,
+            "tone": "long"
+          },
+          "studies": [
+            {
+              "study": "planner-model",
+              "layer": "planner",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            },
+            {
+              "study": "tone",
+              "layer": "writer",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            },
+            {
+              "study": "per-call",
+              "layer": "calls",
+              "unit": "trace",
+              "arm": "hot",
+              "reason": "assigned"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "llm_request without a call sequence and a cold trace gets no arm",
+      "bundle": "studies",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "trace_id": "trace-3"
+      },
+      "expect": [
+        {
+          "name": "assistant",
+          "outcome": "evaluated",
+          "version_id": "assistant-live",
+          "is_pinned": false,
+          "overrides": {
+            "model": "base",
+            "temperature": 0.5,
+            "tone": "long"
+          },
+          "studies": [
+            {
+              "study": "planner-model",
+              "layer": "planner",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            },
+            {
+              "study": "tone",
+              "layer": "writer",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            },
+            {
+              "study": "per-call",
+              "layer": "calls",
+              "unit": "trace",
+              "arm": null,
+              "reason": "no_arm"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a pinned org is served its pin",
+      "bundle": "studies",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_org_id": "acme",
+        "end_user_id": "user-2"
+      },
+      "expect": [
+        {
+          "name": "assistant",
+          "outcome": "evaluated",
+          "version_id": "assistant-acme",
+          "is_pinned": true,
+          "overrides": {
+            "model": "pinned"
+          },
+          "studies": []
+        }
+      ]
+    },
+    {
+      "name": "a pin that breaks a layer rule is an invalid document for its org",
+      "bundle": "studies",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_org_id": "broken-org",
+        "end_user_id": "user-2"
+      },
+      "expect": [
+        {
+          "name": "assistant",
+          "outcome": "invalid_document",
+          "version_id": "assistant-broken-org",
+          "is_pinned": true
+        }
+      ]
+    },
+    {
+      "name": "an org without a pin is served the live version",
+      "bundle": "studies",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_org_id": "ACME",
+        "end_user_id": "user-2"
+      },
+      "expect": [
+        {
+          "name": "assistant",
+          "outcome": "evaluated",
+          "version_id": "assistant-live",
+          "is_pinned": false,
+          "overrides": {
+            "model": "o5",
+            "temperature": 0.5,
+            "tone": "long"
+          },
+          "studies": [
+            {
+              "study": "planner-model",
+              "layer": "planner",
+              "unit": "end_user",
+              "arm": "treatment",
+              "reason": "assigned"
+            },
+            {
+              "study": "tone",
+              "layer": "writer",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            },
+            {
+              "study": "per-call",
+              "layer": "calls",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "studies of one layer hashing one session: the first arm takes the layer",
+      "bundle": "studies",
+      "configs": [
+        "layered"
+      ],
+      "context": {
+        "session_id": "session-0"
+      },
+      "expect": [
+        {
+          "name": "layered",
+          "outcome": "evaluated",
+          "version_id": "layered-live",
+          "is_pinned": false,
+          "overrides": {
+            "p": 1
+          },
+          "studies": [
+            {
+              "study": "first",
+              "layer": "shared",
+              "unit": "session",
+              "arm": "a",
+              "reason": "assigned"
+            },
+            {
+              "study": "second",
+              "layer": "shared",
+              "unit": null,
+              "arm": null,
+              "reason": "layer_taken"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "studies of one layer hashing one session: the second study's arm",
+      "bundle": "studies",
+      "configs": [
+        "layered"
+      ],
+      "context": {
+        "session_id": "session-6"
+      },
+      "expect": [
+        {
+          "name": "layered",
+          "outcome": "evaluated",
+          "version_id": "layered-live",
+          "is_pinned": false,
+          "overrides": {
+            "p": 2,
+            "q": 2
+          },
+          "studies": [
+            {
+              "study": "first",
+              "layer": "shared",
+              "unit": "session",
+              "arm": null,
+              "reason": "no_arm"
+            },
+            {
+              "study": "second",
+              "layer": "shared",
+              "unit": "session",
+              "arm": "b",
+              "reason": "assigned"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a layer already holding an arm leaves the next study layer_taken",
+      "bundle": "studies",
+      "configs": [
+        "layered"
+      ],
+      "context": {
+        "end_user_id": "user-1",
+        "trace_id": "trace-3"
+      },
+      "expect": [
+        {
+          "name": "layered",
+          "outcome": "evaluated",
+          "version_id": "layered-live",
+          "is_pinned": false,
+          "overrides": {
+            "p": 1
+          },
+          "studies": [
+            {
+              "study": "first",
+              "layer": "shared",
+              "unit": "end_user",
+              "arm": "a",
+              "reason": "assigned"
+            },
+            {
+              "study": "second",
+              "layer": "shared",
+              "unit": null,
+              "arm": null,
+              "reason": "layer_taken"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a taken layer is layer_taken even for a study without a unit",
+      "bundle": "studies",
+      "configs": [
+        "layered"
+      ],
+      "context": {
+        "end_user_id": "user-1"
+      },
+      "expect": [
+        {
+          "name": "layered",
+          "outcome": "evaluated",
+          "version_id": "layered-live",
+          "is_pinned": false,
+          "overrides": {
+            "p": 1
+          },
+          "studies": [
+            {
+              "study": "first",
+              "layer": "shared",
+              "unit": "end_user",
+              "arm": "a",
+              "reason": "assigned"
+            },
+            {
+              "study": "second",
+              "layer": "shared",
+              "unit": null,
+              "arm": null,
+              "reason": "layer_taken"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a missing unit leaves the layer free",
+      "bundle": "studies",
+      "configs": [
+        "layered"
+      ],
+      "context": {
+        "trace_id": "trace-3"
+      },
+      "expect": [
+        {
+          "name": "layered",
+          "outcome": "evaluated",
+          "version_id": "layered-live",
+          "is_pinned": false,
+          "overrides": {
+            "p": 2,
+            "q": 2
+          },
+          "studies": [
+            {
+              "study": "first",
+              "layer": "shared",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            },
+            {
+              "study": "second",
+              "layer": "shared",
+              "unit": "trace",
+              "arm": "b",
+              "reason": "assigned"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "taken layers are tracked per config answer",
+      "bundle": "studies",
+      "configs": [
+        "layered",
+        "layered"
+      ],
+      "context": {
+        "end_user_id": "user-1",
+        "trace_id": "trace-3"
+      },
+      "expect": [
+        {
+          "name": "layered",
+          "outcome": "evaluated",
+          "version_id": "layered-live",
+          "is_pinned": false,
+          "overrides": {
+            "p": 1
+          },
+          "studies": [
+            {
+              "study": "first",
+              "layer": "shared",
+              "unit": "end_user",
+              "arm": "a",
+              "reason": "assigned"
+            },
+            {
+              "study": "second",
+              "layer": "shared",
+              "unit": null,
+              "arm": null,
+              "reason": "layer_taken"
+            }
+          ]
+        },
+        {
+          "name": "layered",
+          "outcome": "evaluated",
+          "version_id": "layered-live",
+          "is_pinned": false,
+          "overrides": {
+            "p": 1
+          },
+          "studies": [
+            {
+              "study": "first",
+              "layer": "shared",
+              "unit": "end_user",
+              "arm": "a",
+              "reason": "assigned"
+            },
+            {
+              "study": "second",
+              "layer": "shared",
+              "unit": null,
+              "arm": null,
+              "reason": "layer_taken"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a slot in no arm leaves the layer free",
+      "bundle": "studies",
+      "configs": [
+        "layered"
+      ],
+      "context": {
+        "end_user_id": "user-0",
+        "trace_id": "trace-3"
+      },
+      "expect": [
+        {
+          "name": "layered",
+          "outcome": "evaluated",
+          "version_id": "layered-live",
+          "is_pinned": false,
+          "overrides": {
+            "p": 2,
+            "q": 2
+          },
+          "studies": [
+            {
+              "study": "first",
+              "layer": "shared",
+              "unit": "end_user",
+              "arm": null,
+              "reason": "no_arm"
+            },
+            {
+              "study": "second",
+              "layer": "shared",
+              "unit": "trace",
+              "arm": "b",
+              "reason": "assigned"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a big integer override is served as its JSON text",
+      "bundle": "studies",
+      "configs": [
+        "limits"
+      ],
+      "context": {
+        "end_user_id": "anyone"
+      },
+      "expect": [
+        {
+          "name": "limits",
+          "outcome": "evaluated",
+          "version_id": "limits-live",
+          "is_pinned": false,
+          "overrides": {
+            "limit": 123456789012345678901234567890
+          },
+          "studies": [
+            {
+              "study": "big",
+              "layer": "limits",
+              "unit": "end_user",
+              "arm": "huge",
+              "reason": "assigned"
+            }
+          ],
+          "override_text": {
+            "limit": "123456789012345678901234567890"
+          }
+        }
+      ]
+    },
+    {
+      "name": "every name is answered in request order",
+      "bundle": "studies",
+      "configs": [
+        "plain",
+        "missing",
+        "broken",
+        "assistant",
+        "plain"
+      ],
+      "context": {
+        "end_user_id": "user-0"
+      },
+      "expect": [
+        {
+          "name": "plain",
+          "outcome": "evaluated",
+          "version_id": "plain-live",
+          "is_pinned": false,
+          "overrides": {
+            "marker": "plain"
+          },
+          "studies": []
+        },
+        {
+          "name": "missing",
+          "outcome": "not_in_bundle"
+        },
+        {
+          "name": "broken",
+          "outcome": "invalid_document",
+          "version_id": "broken-live",
+          "is_pinned": false
+        },
+        {
+          "name": "assistant",
+          "outcome": "evaluated",
+          "version_id": "assistant-live",
+          "is_pinned": false,
+          "overrides": {
+            "model": "base",
+            "temperature": 0.5,
+            "tone": "long"
+          },
+          "studies": [
+            {
+              "study": "planner-model",
+              "layer": "planner",
+              "unit": "end_user",
+              "arm": "control",
+              "reason": "assigned"
+            },
+            {
+              "study": "tone",
+              "layer": "writer",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            },
+            {
+              "study": "per-call",
+              "layer": "calls",
+              "unit": null,
+              "arm": null,
+              "reason": "unit_missing"
+            }
+          ]
+        },
+        {
+          "name": "plain",
+          "outcome": "evaluated",
+          "version_id": "plain-live",
+          "is_pinned": false,
+          "overrides": {
+            "marker": "plain"
+          },
+          "studies": []
+        }
+      ]
+    },
+    {
+      "name": "no config named, no config answered",
+      "bundle": "studies",
+      "configs": [],
+      "context": {
+        "end_user_id": "user-0"
+      },
+      "expect": []
+    }
+  ]
+}

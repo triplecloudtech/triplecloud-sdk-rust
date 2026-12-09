@@ -1,0 +1,1340 @@
+{
+  "bundles": {
+    "identity": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": []
+    },
+    "feature_level_1": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "min_sdk_feature_level": 1,
+      "configs": []
+    },
+    "feature_level_2": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "min_sdk_feature_level": 2,
+      "configs": []
+    },
+    "duplicate_config": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": [
+        {
+          "name": "assistant",
+          "version_id": "first",
+          "document": { "parameters": { "marker": "first" }, "studies": [] }
+        },
+        {
+          "name": "assistant",
+          "version_id": "second",
+          "document": { "parameters": { "marker": "second" }, "studies": [] }
+        }
+      ]
+    },
+    "duplicate_pin": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": [
+        {
+          "name": "assistant",
+          "version_id": "live",
+          "document": { "parameters": { "marker": "live" }, "studies": [] },
+          "pins": [
+            {
+              "end_user_org_id": "org-a",
+              "version_id": "pin-first",
+              "document": { "parameters": { "marker": "pin-first" }, "studies": [] }
+            },
+            {
+              "end_user_org_id": "org-a",
+              "version_id": "pin-second",
+              "document": { "parameters": { "marker": "pin-second" }, "studies": [] }
+            }
+          ]
+        }
+      ]
+    },
+    "unsorted": {
+      "serial": 12,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "staging",
+      "configs": [
+        {
+          "name": "zeta",
+          "version_id": "zeta-live",
+          "document": { "parameters": { "marker": "zeta-live" }, "studies": [] },
+          "pins": [
+            {
+              "end_user_org_id": "org-b",
+              "version_id": "zeta-pin-b",
+              "document": { "parameters": { "marker": "zeta-pin-b" }, "studies": [] }
+            },
+            {
+              "end_user_org_id": "org-a",
+              "version_id": "zeta-pin-a",
+              "document": { "parameters": { "marker": "zeta-pin-a" }, "studies": [] }
+            }
+          ]
+        },
+        {
+          "name": "alpha",
+          "version_id": "alpha-live",
+          "document": { "parameters": { "marker": "alpha-live" }, "studies": [] }
+        },
+        {
+          "name": "Alpha",
+          "version_id": "capital-alpha-live",
+          "document": { "parameters": { "marker": "capital-alpha-live" }, "studies": [] }
+        }
+      ]
+    },
+    "resolution": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": [
+        {
+          "name": "assistant",
+          "version_id": "assistant-live",
+          "document": { "parameters": { "marker": "live" }, "studies": [] },
+          "pins": [
+            {
+              "end_user_org_id": "",
+              "version_id": "assistant-pin-empty",
+              "document": { "parameters": { "marker": "pin-empty" }, "studies": [] }
+            },
+            {
+              "end_user_org_id": "org-a",
+              "version_id": "assistant-pin-a",
+              "document": { "parameters": { "marker": "pin-a" }, "studies": [] }
+            },
+            {
+              "end_user_org_id": "org-b",
+              "version_id": "assistant-pin-b",
+              "document": { "parameters": { "marker": "pin-b" }, "studies": [] }
+            }
+          ]
+        },
+        {
+          "name": "invalid-live",
+          "version_id": "invalid-live-live",
+          "document_text": "not json",
+          "pins": [
+            {
+              "end_user_org_id": "",
+              "version_id": "invalid-live-pin-empty",
+              "document": { "parameters": { "marker": "valid-pin-empty" }, "studies": [] }
+            },
+            {
+              "end_user_org_id": "org-a",
+              "version_id": "invalid-live-pin-a",
+              "document": { "parameters": { "marker": "valid-pin" }, "studies": [] }
+            }
+          ]
+        },
+        {
+          "name": "invalid-pin",
+          "version_id": "invalid-pin-live",
+          "document": { "parameters": { "marker": "valid-live" }, "studies": [] },
+          "pins": [
+            {
+              "end_user_org_id": "org-a",
+              "version_id": "invalid-pin-pin-a",
+              "document_text": "not json"
+            }
+          ]
+        },
+        {
+          "name": "pinned-to-live",
+          "version_id": "same-version",
+          "document": { "parameters": { "marker": "same" }, "studies": [] },
+          "pins": [
+            {
+              "end_user_org_id": "org-a",
+              "version_id": "same-version",
+              "document": { "parameters": { "marker": "same" }, "studies": [] }
+            }
+          ]
+        },
+        {
+          "name": "registry-example",
+          "version_id": "registry-example-live",
+          "document": {
+            "parameters": { "model.primary": "gpt-5", "prompt.system": "You are…" },
+            "studies": [
+              {
+                "name": "planner-model",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "c41f",
+                "fallback": { "chain": ["end_user", "session"] },
+                "arms": [
+                  { "name": "control", "slots": [0, 5000], "parameters": {} },
+                  {
+                    "name": "treatment",
+                    "slots": [5000, 10000],
+                    "parameters": { "model.primary": "o5" }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "big-numbers",
+          "version_id": "big-numbers-live",
+          "document_text": "{\"parameters\": {\"big\": 123456789012345678901234567890, \"fine\": 0.1000000000000000000001, \"small\": 1}, \"studies\": []}"
+        },
+        {
+          "name": "number-forms",
+          "version_id": "number-forms-live",
+          "document_text": "{\"parameters\": {\"integer_written_as_float\": 1.0, \"float_written_as_integer\": 2}, \"studies\": []}"
+        }
+      ]
+    },
+    "shape_rules": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": [
+        {
+          "name": "unknown-top-level-key",
+          "version_id": "unknown-top-level-key-live",
+          "document": { "parameters": {}, "studies": [], "extra": 1 }
+        },
+        {
+          "name": "missing-studies",
+          "version_id": "missing-studies-live",
+          "document": { "parameters": {} }
+        },
+        {
+          "name": "missing-parameters",
+          "version_id": "missing-parameters-live",
+          "document": { "studies": [] }
+        },
+        {
+          "name": "unknown-study-key",
+          "version_id": "unknown-study-key-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }],
+                "extra": 1
+              }
+            ]
+          }
+        },
+        {
+          "name": "missing-fallback",
+          "version_id": "missing-fallback-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "exclude-false",
+          "version_id": "exclude-false-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": false },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "fallback-with-both-keys",
+          "version_id": "fallback-with-both-keys-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true, "chain": ["end_user", "session"] },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "chain-of-one-unit",
+          "version_id": "chain-of-one-unit-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "chain": ["end_user"] },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "chain-repeating-a-unit",
+          "version_id": "chain-repeating-a-unit-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "chain": ["end_user", "session", "session"] },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "chain-with-another-head",
+          "version_id": "chain-with-another-head-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "chain": ["session", "end_user"] },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "unknown-unit",
+          "version_id": "unknown-unit-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "empty-slot-range",
+          "version_id": "empty-slot-range-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [5000, 5000], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "slots-past-slot-count",
+          "version_id": "slots-past-slot-count-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10001], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "negative-slot",
+          "version_id": "negative-slot-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [-1, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "duplicate-study-names",
+          "version_id": "duplicate-study-names-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l1",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              },
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l2",
+                "salt": "y",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "duplicate-arm-names",
+          "version_id": "duplicate-arm-names-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [0, 10], "parameters": {} },
+                  { "name": "a", "slots": [10, 20], "parameters": {} }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "arm-missing-parameters",
+          "version_id": "arm-missing-parameters-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10] }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "empty-study-name",
+          "version_id": "empty-study-name-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "empty-layer",
+          "version_id": "empty-layer-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "empty-salt",
+          "version_id": "empty-salt-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "empty-arm-name",
+          "version_id": "empty-arm-name-live",
+          "document": {
+            "parameters": {},
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          }
+        },
+        {
+          "name": "wrong-shape-pin",
+          "version_id": "wrong-shape-pin-live",
+          "document": {
+            "parameters": { "marker": "live" },
+            "studies": [
+              {
+                "name": "s",
+                "unit": "end_user",
+                "layer": "l",
+                "salt": "x",
+                "fallback": { "exclude": true },
+                "arms": [{ "name": "a", "slots": [0, 10], "parameters": {} }]
+              }
+            ]
+          },
+          "pins": [
+            {
+              "end_user_org_id": "org-a",
+              "version_id": "wrong-shape-pin-org-a",
+              "document": { "parameters": { "marker": "pin" } }
+            }
+          ]
+        }
+      ]
+    },
+    "layer_rules": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": [
+        {
+          "name": "mixed-units-in-layer",
+          "version_id": "mixed-units-in-layer-live",
+          "document": {
+            "parameters": { "model": "base" },
+            "studies": [
+              {
+                "name": "first",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "p1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [0, 5000], "parameters": {} }
+                ]
+              },
+              {
+                "name": "second",
+                "unit": "session",
+                "layer": "planner",
+                "salt": "p1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [5000, 10000], "parameters": {} }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "overlapping-arms",
+          "version_id": "overlapping-arms-live",
+          "document": {
+            "parameters": { "model": "base" },
+            "studies": [
+              {
+                "name": "first",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "p1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [0, 5000], "parameters": {} },
+                  { "name": "b", "slots": [4999, 10000], "parameters": {} }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "mixed-salts-in-layer",
+          "version_id": "mixed-salts-in-layer-live",
+          "document": {
+            "parameters": { "model": "base" },
+            "studies": [
+              {
+                "name": "first",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "p1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [0, 5000], "parameters": {} }
+                ]
+              },
+              {
+                "name": "second",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "p2",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [5000, 10000], "parameters": {} }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "overlapping-arms-in-layer",
+          "version_id": "overlapping-arms-in-layer-live",
+          "document": {
+            "parameters": { "model": "base" },
+            "studies": [
+              {
+                "name": "first",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "p1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [0, 5000], "parameters": {} }
+                ]
+              },
+              {
+                "name": "second",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "p1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [4999, 10000], "parameters": {} }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "parameter-in-two-layers",
+          "version_id": "parameter-in-two-layers-live",
+          "document": {
+            "parameters": { "model": "base" },
+            "studies": [
+              {
+                "name": "first",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "p1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [0, 5000], "parameters": { "model": "o5" } }
+                ]
+              },
+              {
+                "name": "second",
+                "unit": "session",
+                "layer": "writer",
+                "salt": "w1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [0, 5000], "parameters": { "model": "o6" } }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "exclusive-layers",
+          "version_id": "exclusive-layers-live",
+          "document": {
+            "parameters": { "model": "base" },
+            "studies": [
+              {
+                "name": "first",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "p1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [0, 5000], "parameters": { "model": "o5" } }
+                ]
+              },
+              {
+                "name": "second",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "p1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [5000, 10000], "parameters": { "model": "o6" } }
+                ]
+              },
+              {
+                "name": "third",
+                "unit": "session",
+                "layer": "writer",
+                "salt": "w1",
+                "fallback": { "exclude": true },
+                "arms": [
+                  { "name": "a", "slots": [0, 10000], "parameters": { "tone": "short" } }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "snapshot_cases": [
+    {
+      "name": "a snapshot keeps the bundle identity",
+      "bundle": "identity",
+      "expect": {
+        "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+        "environment": "prod",
+        "serial": 7
+      }
+    },
+    {
+      "name": "bytes that are not a payload are undecodable",
+      "payload_hex": "ffff",
+      "expect": { "error": "undecodable" }
+    },
+    {
+      "name": "feature level 1 is accepted",
+      "bundle": "feature_level_1",
+      "expect": {
+        "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+        "environment": "prod",
+        "serial": 7
+      }
+    },
+    {
+      "name": "feature level 2 is refused",
+      "bundle": "feature_level_2",
+      "expect": { "error": "feature_level_too_high" }
+    },
+    {
+      "name": "a repeated config name is refused",
+      "bundle": "duplicate_config",
+      "expect": { "error": "duplicate_config" }
+    },
+    {
+      "name": "a repeated pin org id within one config is refused",
+      "bundle": "duplicate_pin",
+      "expect": { "error": "duplicate_pin" }
+    },
+    {
+      "name": "unsorted configs and pins are accepted",
+      "bundle": "unsorted",
+      "expect": {
+        "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+        "environment": "staging",
+        "serial": 12
+      }
+    }
+  ],
+  "resolve_cases": [
+    {
+      "name": "an unknown config is not in the bundle",
+      "bundle": "resolution",
+      "config": "missing",
+      "expect": { "outcome": "not_in_bundle" }
+    },
+    {
+      "name": "a config name with the wrong case is not in the bundle",
+      "bundle": "resolution",
+      "config": "Assistant",
+      "expect": { "outcome": "not_in_bundle" }
+    },
+    {
+      "name": "a request without an org id is served the live version",
+      "bundle": "resolution",
+      "config": "assistant",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "assistant-live",
+        "is_pinned": false,
+        "parameters": { "marker": "live" }
+      }
+    },
+    {
+      "name": "an empty org id counts as missing and is served the live version",
+      "bundle": "resolution",
+      "config": "assistant",
+      "end_user_org_id": "",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "assistant-live",
+        "is_pinned": false,
+        "parameters": { "marker": "live" }
+      }
+    },
+    {
+      "name": "a pinned org is served its pinned version",
+      "bundle": "resolution",
+      "config": "assistant",
+      "end_user_org_id": "org-a",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "assistant-pin-a",
+        "is_pinned": true,
+        "parameters": { "marker": "pin-a" }
+      }
+    },
+    {
+      "name": "the second pin of a config is served to its org",
+      "bundle": "resolution",
+      "config": "assistant",
+      "end_user_org_id": "org-b",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "assistant-pin-b",
+        "is_pinned": true,
+        "parameters": { "marker": "pin-b" }
+      }
+    },
+    {
+      "name": "an org without a pin is served the live version",
+      "bundle": "resolution",
+      "config": "assistant",
+      "end_user_org_id": "org-c",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "assistant-live",
+        "is_pinned": false,
+        "parameters": { "marker": "live" }
+      }
+    },
+    {
+      "name": "the org id is case-sensitive",
+      "bundle": "resolution",
+      "config": "assistant",
+      "end_user_org_id": "ORG-A",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "assistant-live",
+        "is_pinned": false,
+        "parameters": { "marker": "live" }
+      }
+    },
+    {
+      "name": "a pin that names the live version is still reported as pinned",
+      "bundle": "resolution",
+      "config": "pinned-to-live",
+      "end_user_org_id": "org-a",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "same-version",
+        "is_pinned": true,
+        "parameters": { "marker": "same" }
+      }
+    },
+    {
+      "name": "an invalid live document is refused for a request without a pin",
+      "bundle": "resolution",
+      "config": "invalid-live",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "invalid-live-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "an invalid live document is refused for an empty org id",
+      "bundle": "resolution",
+      "config": "invalid-live",
+      "end_user_org_id": "",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "invalid-live-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a valid pin is served although the live document is invalid",
+      "bundle": "resolution",
+      "config": "invalid-live",
+      "end_user_org_id": "org-a",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "invalid-live-pin-a",
+        "is_pinned": true,
+        "parameters": { "marker": "valid-pin" }
+      }
+    },
+    {
+      "name": "an invalid pin is refused for its org",
+      "bundle": "resolution",
+      "config": "invalid-pin",
+      "end_user_org_id": "org-a",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "invalid-pin-pin-a",
+        "is_pinned": true
+      }
+    },
+    {
+      "name": "the live document is served although a pin is invalid",
+      "bundle": "resolution",
+      "config": "invalid-pin",
+      "end_user_org_id": "org-b",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "invalid-pin-live",
+        "is_pinned": false,
+        "parameters": { "marker": "valid-live" }
+      }
+    },
+    {
+      "name": "the live document is served to a request without an org id although a pin is invalid",
+      "bundle": "resolution",
+      "config": "invalid-pin",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "invalid-pin-live",
+        "is_pinned": false,
+        "parameters": { "marker": "valid-live" }
+      }
+    },
+    {
+      "name": "the last of unsorted configs resolves",
+      "bundle": "unsorted",
+      "config": "Alpha",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "capital-alpha-live",
+        "is_pinned": false,
+        "parameters": { "marker": "capital-alpha-live" }
+      }
+    },
+    {
+      "name": "the middle of unsorted configs resolves",
+      "bundle": "unsorted",
+      "config": "alpha",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "alpha-live",
+        "is_pinned": false,
+        "parameters": { "marker": "alpha-live" }
+      }
+    },
+    {
+      "name": "the first of unsorted configs resolves live",
+      "bundle": "unsorted",
+      "config": "zeta",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "zeta-live",
+        "is_pinned": false,
+        "parameters": { "marker": "zeta-live" }
+      }
+    },
+    {
+      "name": "unsorted pins resolve to their orgs",
+      "bundle": "unsorted",
+      "config": "zeta",
+      "end_user_org_id": "org-a",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "zeta-pin-a",
+        "is_pinned": true,
+        "parameters": { "marker": "zeta-pin-a" }
+      }
+    },
+    {
+      "name": "the registry spec example document resolves with its parameters",
+      "bundle": "resolution",
+      "config": "registry-example",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "registry-example-live",
+        "is_pinned": false,
+        "parameters": { "model.primary": "gpt-5", "prompt.system": "You are…" }
+      }
+    },
+    {
+      "name": "parameters that a double cannot hold keep their exact text",
+      "bundle": "resolution",
+      "config": "big-numbers",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "big-numbers-live",
+        "is_pinned": false,
+        "parameters": {
+          "big": 123456789012345678901234567890,
+          "fine": 0.1000000000000000000001,
+          "small": 1
+        },
+        "parameter_text": {
+          "big": "123456789012345678901234567890",
+          "fine": "0.1000000000000000000001"
+        }
+      }
+    },
+    {
+      "name": "parameter numbers compare by value, not by how they are written",
+      "bundle": "resolution",
+      "config": "number-forms",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "number-forms-live",
+        "is_pinned": false,
+        "parameters": { "integer_written_as_float": 1, "float_written_as_integer": 2.0 }
+      }
+    },
+    {
+      "name": "a document with an unknown top-level key is invalid",
+      "bundle": "shape_rules",
+      "config": "unknown-top-level-key",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "unknown-top-level-key-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a document without studies is invalid",
+      "bundle": "shape_rules",
+      "config": "missing-studies",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "missing-studies-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a document without parameters is invalid",
+      "bundle": "shape_rules",
+      "config": "missing-parameters",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "missing-parameters-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a study with an unknown key is invalid",
+      "bundle": "shape_rules",
+      "config": "unknown-study-key",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "unknown-study-key-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a study without a fallback is invalid",
+      "bundle": "shape_rules",
+      "config": "missing-fallback",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "missing-fallback-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a fallback of exclude false is invalid",
+      "bundle": "shape_rules",
+      "config": "exclude-false",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "exclude-false-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a fallback with both exclude and chain is invalid",
+      "bundle": "shape_rules",
+      "config": "fallback-with-both-keys",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "fallback-with-both-keys-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a fallback chain of one unit is invalid",
+      "bundle": "shape_rules",
+      "config": "chain-of-one-unit",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "chain-of-one-unit-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a fallback chain that repeats a unit is invalid",
+      "bundle": "shape_rules",
+      "config": "chain-repeating-a-unit",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "chain-repeating-a-unit-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a fallback chain not headed by the study's unit is invalid",
+      "bundle": "shape_rules",
+      "config": "chain-with-another-head",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "chain-with-another-head-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "an unknown unit is invalid",
+      "bundle": "shape_rules",
+      "config": "unknown-unit",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "unknown-unit-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "an empty slot range is invalid",
+      "bundle": "shape_rules",
+      "config": "empty-slot-range",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "empty-slot-range-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a slot range past the slot count is invalid",
+      "bundle": "shape_rules",
+      "config": "slots-past-slot-count",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "slots-past-slot-count-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a negative slot is invalid",
+      "bundle": "shape_rules",
+      "config": "negative-slot",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "negative-slot-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "two studies with one name are invalid",
+      "bundle": "shape_rules",
+      "config": "duplicate-study-names",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "duplicate-study-names-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "two arms with one name in a study are invalid",
+      "bundle": "shape_rules",
+      "config": "duplicate-arm-names",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "duplicate-arm-names-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "an arm without parameters is invalid",
+      "bundle": "shape_rules",
+      "config": "arm-missing-parameters",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "arm-missing-parameters-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "an empty study name is invalid",
+      "bundle": "shape_rules",
+      "config": "empty-study-name",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "empty-study-name-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "an empty layer is invalid",
+      "bundle": "shape_rules",
+      "config": "empty-layer",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "empty-layer-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "an empty salt is invalid",
+      "bundle": "shape_rules",
+      "config": "empty-salt",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "empty-salt-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "an empty arm name is invalid",
+      "bundle": "shape_rules",
+      "config": "empty-arm-name",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "empty-arm-name-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a pin of the wrong shape is invalid for its org",
+      "bundle": "shape_rules",
+      "config": "wrong-shape-pin",
+      "end_user_org_id": "org-a",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "wrong-shape-pin-org-a",
+        "is_pinned": true
+      }
+    },
+    {
+      "name": "a request without an org id is served the live document although a pin has the wrong shape",
+      "bundle": "shape_rules",
+      "config": "wrong-shape-pin",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "wrong-shape-pin-live",
+        "is_pinned": false,
+        "parameters": { "marker": "live" }
+      }
+    },
+    {
+      "name": "studies of one layer hashing different units are invalid",
+      "bundle": "layer_rules",
+      "config": "mixed-units-in-layer",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "mixed-units-in-layer-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "overlapping arms of one study are invalid",
+      "bundle": "layer_rules",
+      "config": "overlapping-arms",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "overlapping-arms-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "studies of one layer with different salts are invalid",
+      "bundle": "layer_rules",
+      "config": "mixed-salts-in-layer",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "mixed-salts-in-layer-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "overlapping arms of two studies of one layer are invalid",
+      "bundle": "layer_rules",
+      "config": "overlapping-arms-in-layer",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "overlapping-arms-in-layer-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "a parameter overridden from two layers is invalid",
+      "bundle": "layer_rules",
+      "config": "parameter-in-two-layers",
+      "expect": {
+        "outcome": "invalid_document",
+        "version_id": "parameter-in-two-layers-live",
+        "is_pinned": false
+      }
+    },
+    {
+      "name": "exclusive layers resolve",
+      "bundle": "layer_rules",
+      "config": "exclusive-layers",
+      "expect": {
+        "outcome": "resolved",
+        "version_id": "exclusive-layers-live",
+        "is_pinned": false,
+        "parameters": { "model": "base" }
+      }
+    }
+  ]
+}

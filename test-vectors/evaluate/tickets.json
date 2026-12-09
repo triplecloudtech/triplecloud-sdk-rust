@@ -1,0 +1,3146 @@
+{
+  "ticket_key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "bundles": {
+    "start": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": [
+        {
+          "name": "assistant",
+          "version_id": "assistant-v1",
+          "document": {
+            "parameters": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 0.5,
+              "tone": "long"
+            },
+            "studies": [
+              {
+                "name": "planner-model",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "planner-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "control",
+                    "slots": [
+                      0,
+                      4000
+                    ],
+                    "parameters": {}
+                  },
+                  {
+                    "name": "treatment",
+                    "slots": [
+                      5000,
+                      7000
+                    ],
+                    "parameters": {
+                      "model": "o5"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "tone",
+                "unit": "session",
+                "layer": "writer",
+                "salt": "writer-v1",
+                "fallback": {
+                  "chain": [
+                    "session",
+                    "end_user"
+                  ]
+                },
+                "arms": [
+                  {
+                    "name": "short",
+                    "slots": [
+                      0,
+                      5000
+                    ],
+                    "parameters": {
+                      "tone": "short"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "per-trace",
+                "unit": "trace",
+                "layer": "calls",
+                "salt": "calls-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "hot",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "temperature": 1.5
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "billing",
+          "version_id": "billing-v1",
+          "document": {
+            "parameters": {
+              "plan": "basic"
+            },
+            "studies": [
+              {
+                "name": "plan-offer",
+                "unit": "end_user_org",
+                "layer": "offers",
+                "salt": "offers-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "discount",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "plan": "discount"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "traces-only",
+          "version_id": "traces-only-v1",
+          "document": {
+            "parameters": {
+              "temperature": 0.5
+            },
+            "studies": [
+              {
+                "name": "per-trace",
+                "unit": "trace",
+                "layer": "calls",
+                "salt": "calls-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "hot",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "temperature": 1.5
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "ordering",
+          "version_id": "ordering-v1",
+          "document": {
+            "parameters": {
+              "a": 0,
+              "b": 0
+            },
+            "studies": [
+              {
+                "name": "𝔘",
+                "unit": "session",
+                "layer": "astral",
+                "salt": "astral-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "x",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "a": 1
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "ｱ",
+                "unit": "session",
+                "layer": "halfwidth",
+                "salt": "halfwidth-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "y",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "b": 1
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "ramp": {
+      "serial": 8,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": [
+        {
+          "name": "assistant",
+          "version_id": "assistant-v2",
+          "document": {
+            "parameters": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 0.5,
+              "tone": "long"
+            },
+            "studies": [
+              {
+                "name": "planner-model",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "planner-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "control",
+                    "slots": [
+                      0,
+                      6000
+                    ],
+                    "parameters": {}
+                  },
+                  {
+                    "name": "treatment",
+                    "slots": [
+                      6000,
+                      9000
+                    ],
+                    "parameters": {
+                      "model": "o5"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "tone",
+                "unit": "session",
+                "layer": "writer",
+                "salt": "writer-v1",
+                "fallback": {
+                  "chain": [
+                    "session",
+                    "end_user"
+                  ]
+                },
+                "arms": [
+                  {
+                    "name": "short",
+                    "slots": [
+                      0,
+                      5000
+                    ],
+                    "parameters": {
+                      "tone": "short"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "per-trace",
+                "unit": "trace",
+                "layer": "calls",
+                "salt": "calls-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "hot",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "temperature": 1.5
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "billing",
+          "version_id": "billing-v1",
+          "document": {
+            "parameters": {
+              "plan": "basic"
+            },
+            "studies": [
+              {
+                "name": "plan-offer",
+                "unit": "end_user_org",
+                "layer": "offers",
+                "salt": "offers-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "discount",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "plan": "discount"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "traces-only",
+          "version_id": "traces-only-v1",
+          "document": {
+            "parameters": {
+              "temperature": 0.5
+            },
+            "studies": [
+              {
+                "name": "per-trace",
+                "unit": "trace",
+                "layer": "calls",
+                "salt": "calls-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "hot",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "temperature": 1.5
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "ordering",
+          "version_id": "ordering-v1",
+          "document": {
+            "parameters": {
+              "a": 0,
+              "b": 0
+            },
+            "studies": [
+              {
+                "name": "𝔘",
+                "unit": "session",
+                "layer": "astral",
+                "salt": "astral-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "x",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "a": 1
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "ｱ",
+                "unit": "session",
+                "layer": "halfwidth",
+                "salt": "halfwidth-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "y",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "b": 1
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "arm-gone": {
+      "serial": 9,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": [
+        {
+          "name": "assistant",
+          "version_id": "assistant-v3",
+          "document": {
+            "parameters": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 0.5,
+              "tone": "long"
+            },
+            "studies": [
+              {
+                "name": "planner-model",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "planner-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "control",
+                    "slots": [
+                      0,
+                      4000
+                    ],
+                    "parameters": {}
+                  }
+                ]
+              },
+              {
+                "name": "tone",
+                "unit": "session",
+                "layer": "writer",
+                "salt": "writer-v1",
+                "fallback": {
+                  "chain": [
+                    "session",
+                    "end_user"
+                  ]
+                },
+                "arms": [
+                  {
+                    "name": "short",
+                    "slots": [
+                      0,
+                      5000
+                    ],
+                    "parameters": {
+                      "tone": "short"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "per-trace",
+                "unit": "trace",
+                "layer": "calls",
+                "salt": "calls-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "hot",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "temperature": 1.5
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "billing",
+          "version_id": "billing-v1",
+          "document": {
+            "parameters": {
+              "plan": "basic"
+            },
+            "studies": [
+              {
+                "name": "plan-offer",
+                "unit": "end_user_org",
+                "layer": "offers",
+                "salt": "offers-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "discount",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "plan": "discount"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "traces-only",
+          "version_id": "traces-only-v1",
+          "document": {
+            "parameters": {
+              "temperature": 0.5
+            },
+            "studies": [
+              {
+                "name": "per-trace",
+                "unit": "trace",
+                "layer": "calls",
+                "salt": "calls-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "hot",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "temperature": 1.5
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "ordering",
+          "version_id": "ordering-v1",
+          "document": {
+            "parameters": {
+              "a": 0,
+              "b": 0
+            },
+            "studies": [
+              {
+                "name": "𝔘",
+                "unit": "session",
+                "layer": "astral",
+                "salt": "astral-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "x",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "a": 1
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "ｱ",
+                "unit": "session",
+                "layer": "halfwidth",
+                "salt": "halfwidth-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "y",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "b": 1
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "new-study": {
+      "serial": 10,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": [
+        {
+          "name": "assistant",
+          "version_id": "assistant-v4",
+          "document": {
+            "parameters": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 0.5,
+              "tone": "long"
+            },
+            "studies": [
+              {
+                "name": "planner-prompt",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "planner-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "terse",
+                    "slots": [
+                      5000,
+                      7000
+                    ],
+                    "parameters": {
+                      "prompt": "terse"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "planner-model",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "planner-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "control",
+                    "slots": [
+                      0,
+                      4000
+                    ],
+                    "parameters": {}
+                  },
+                  {
+                    "name": "treatment",
+                    "slots": [
+                      7000,
+                      9000
+                    ],
+                    "parameters": {
+                      "model": "o5"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "tone",
+                "unit": "session",
+                "layer": "writer",
+                "salt": "writer-v1",
+                "fallback": {
+                  "chain": [
+                    "session",
+                    "end_user"
+                  ]
+                },
+                "arms": [
+                  {
+                    "name": "short",
+                    "slots": [
+                      0,
+                      5000
+                    ],
+                    "parameters": {
+                      "tone": "short"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "per-trace",
+                "unit": "trace",
+                "layer": "calls",
+                "salt": "calls-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "hot",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "temperature": 1.5
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "billing",
+          "version_id": "billing-v1",
+          "document": {
+            "parameters": {
+              "plan": "basic"
+            },
+            "studies": [
+              {
+                "name": "plan-offer",
+                "unit": "end_user_org",
+                "layer": "offers",
+                "salt": "offers-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "discount",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "plan": "discount"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "traces-only",
+          "version_id": "traces-only-v1",
+          "document": {
+            "parameters": {
+              "temperature": 0.5
+            },
+            "studies": [
+              {
+                "name": "per-trace",
+                "unit": "trace",
+                "layer": "calls",
+                "salt": "calls-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "hot",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "temperature": 1.5
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "ordering",
+          "version_id": "ordering-v1",
+          "document": {
+            "parameters": {
+              "a": 0,
+              "b": 0
+            },
+            "studies": [
+              {
+                "name": "𝔘",
+                "unit": "session",
+                "layer": "astral",
+                "salt": "astral-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "x",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "a": 1
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "ｱ",
+                "unit": "session",
+                "layer": "halfwidth",
+                "salt": "halfwidth-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "y",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "b": 1
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "new-study-arm-gone": {
+      "serial": 12,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": [
+        {
+          "name": "assistant",
+          "version_id": "assistant-v5",
+          "document": {
+            "parameters": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 0.5,
+              "tone": "long"
+            },
+            "studies": [
+              {
+                "name": "planner-prompt",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "planner-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "terse",
+                    "slots": [
+                      5000,
+                      7000
+                    ],
+                    "parameters": {
+                      "prompt": "terse"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "planner-model",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "planner-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "control",
+                    "slots": [
+                      0,
+                      4000
+                    ],
+                    "parameters": {}
+                  }
+                ]
+              },
+              {
+                "name": "tone",
+                "unit": "session",
+                "layer": "writer",
+                "salt": "writer-v1",
+                "fallback": {
+                  "chain": [
+                    "session",
+                    "end_user"
+                  ]
+                },
+                "arms": [
+                  {
+                    "name": "short",
+                    "slots": [
+                      0,
+                      5000
+                    ],
+                    "parameters": {
+                      "tone": "short"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "per-trace",
+                "unit": "trace",
+                "layer": "calls",
+                "salt": "calls-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "hot",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "temperature": 1.5
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "billing",
+          "version_id": "billing-v1",
+          "document": {
+            "parameters": {
+              "plan": "basic"
+            },
+            "studies": [
+              {
+                "name": "plan-offer",
+                "unit": "end_user_org",
+                "layer": "offers",
+                "salt": "offers-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "discount",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "plan": "discount"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "traces-only",
+          "version_id": "traces-only-v1",
+          "document": {
+            "parameters": {
+              "temperature": 0.5
+            },
+            "studies": [
+              {
+                "name": "per-trace",
+                "unit": "trace",
+                "layer": "calls",
+                "salt": "calls-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "hot",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "temperature": 1.5
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "ordering",
+          "version_id": "ordering-v1",
+          "document": {
+            "parameters": {
+              "a": 0,
+              "b": 0
+            },
+            "studies": [
+              {
+                "name": "𝔘",
+                "unit": "session",
+                "layer": "astral",
+                "salt": "astral-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "x",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "a": 1
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "ｱ",
+                "unit": "session",
+                "layer": "halfwidth",
+                "salt": "halfwidth-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "y",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "b": 1
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "invalid": {
+      "serial": 11,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "prod",
+      "configs": [
+        {
+          "name": "assistant",
+          "version_id": "assistant-broken",
+          "document_text": "not json"
+        },
+        {
+          "name": "billing",
+          "version_id": "billing-v1",
+          "document": {
+            "parameters": {
+              "plan": "basic"
+            },
+            "studies": [
+              {
+                "name": "plan-offer",
+                "unit": "end_user_org",
+                "layer": "offers",
+                "salt": "offers-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "discount",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "plan": "discount"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "other-workspace": {
+      "serial": 7,
+      "workspace_id": "5a1f0c2e-7b3d-4e8f-9a6c-1d2e3f4a5b6c",
+      "environment": "prod",
+      "configs": [
+        {
+          "name": "assistant",
+          "version_id": "assistant-v1",
+          "document": {
+            "parameters": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 0.5,
+              "tone": "long"
+            },
+            "studies": [
+              {
+                "name": "planner-model",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "planner-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "control",
+                    "slots": [
+                      0,
+                      4000
+                    ],
+                    "parameters": {}
+                  },
+                  {
+                    "name": "treatment",
+                    "slots": [
+                      5000,
+                      7000
+                    ],
+                    "parameters": {
+                      "model": "o5"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "tone",
+                "unit": "session",
+                "layer": "writer",
+                "salt": "writer-v1",
+                "fallback": {
+                  "chain": [
+                    "session",
+                    "end_user"
+                  ]
+                },
+                "arms": [
+                  {
+                    "name": "short",
+                    "slots": [
+                      0,
+                      5000
+                    ],
+                    "parameters": {
+                      "tone": "short"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "per-trace",
+                "unit": "trace",
+                "layer": "calls",
+                "salt": "calls-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "hot",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "temperature": 1.5
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "billing",
+          "version_id": "billing-v1",
+          "document": {
+            "parameters": {
+              "plan": "basic"
+            },
+            "studies": [
+              {
+                "name": "plan-offer",
+                "unit": "end_user_org",
+                "layer": "offers",
+                "salt": "offers-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "discount",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "plan": "discount"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "traces-only",
+          "version_id": "traces-only-v1",
+          "document": {
+            "parameters": {
+              "temperature": 0.5
+            },
+            "studies": [
+              {
+                "name": "per-trace",
+                "unit": "trace",
+                "layer": "calls",
+                "salt": "calls-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "hot",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "temperature": 1.5
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "ordering",
+          "version_id": "ordering-v1",
+          "document": {
+            "parameters": {
+              "a": 0,
+              "b": 0
+            },
+            "studies": [
+              {
+                "name": "𝔘",
+                "unit": "session",
+                "layer": "astral",
+                "salt": "astral-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "x",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "a": 1
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "ｱ",
+                "unit": "session",
+                "layer": "halfwidth",
+                "salt": "halfwidth-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "y",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "b": 1
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "other-environment": {
+      "serial": 7,
+      "workspace_id": "0b6a2e4c-9d1f-4c3e-8a7b-5f2d1e0c9b8a",
+      "environment": "staging",
+      "configs": [
+        {
+          "name": "assistant",
+          "version_id": "assistant-v1",
+          "document": {
+            "parameters": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 0.5,
+              "tone": "long"
+            },
+            "studies": [
+              {
+                "name": "planner-model",
+                "unit": "end_user",
+                "layer": "planner",
+                "salt": "planner-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "control",
+                    "slots": [
+                      0,
+                      4000
+                    ],
+                    "parameters": {}
+                  },
+                  {
+                    "name": "treatment",
+                    "slots": [
+                      5000,
+                      7000
+                    ],
+                    "parameters": {
+                      "model": "o5"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "tone",
+                "unit": "session",
+                "layer": "writer",
+                "salt": "writer-v1",
+                "fallback": {
+                  "chain": [
+                    "session",
+                    "end_user"
+                  ]
+                },
+                "arms": [
+                  {
+                    "name": "short",
+                    "slots": [
+                      0,
+                      5000
+                    ],
+                    "parameters": {
+                      "tone": "short"
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "per-trace",
+                "unit": "trace",
+                "layer": "calls",
+                "salt": "calls-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "hot",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "temperature": 1.5
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "billing",
+          "version_id": "billing-v1",
+          "document": {
+            "parameters": {
+              "plan": "basic"
+            },
+            "studies": [
+              {
+                "name": "plan-offer",
+                "unit": "end_user_org",
+                "layer": "offers",
+                "salt": "offers-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "discount",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "plan": "discount"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "traces-only",
+          "version_id": "traces-only-v1",
+          "document": {
+            "parameters": {
+              "temperature": 0.5
+            },
+            "studies": [
+              {
+                "name": "per-trace",
+                "unit": "trace",
+                "layer": "calls",
+                "salt": "calls-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "hot",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "temperature": 1.5
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "ordering",
+          "version_id": "ordering-v1",
+          "document": {
+            "parameters": {
+              "a": 0,
+              "b": 0
+            },
+            "studies": [
+              {
+                "name": "𝔘",
+                "unit": "session",
+                "layer": "astral",
+                "salt": "astral-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "x",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "a": 1
+                    }
+                  }
+                ]
+              },
+              {
+                "name": "ｱ",
+                "unit": "session",
+                "layer": "halfwidth",
+                "salt": "halfwidth-v1",
+                "fallback": {
+                  "exclude": true
+                },
+                "arms": [
+                  {
+                    "name": "y",
+                    "slots": [
+                      0,
+                      10000
+                    ],
+                    "parameters": {
+                      "b": 1
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "name": "a first turn issues a ticket of the frozen studies",
+      "bundle": "start",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-2",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v1",
+            "is_pinned": false,
+            "overrides": {
+              "model": "o5",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "treatment",
+                "reason": "assigned"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "assigned"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAEdG9uZQAAAAdzZXNzaW9uAQAAAAVzaG9ydMA404l3Iy_CAKdYiqUJ1tQrqvHKThSYDwU-bd_n03V4",
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "a later turn keeps the arms the ticket holds",
+      "bundle": "start",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-0",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket_from": "a first turn issues a ticket of the frozen studies",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v1",
+            "is_pinned": false,
+            "overrides": {
+              "model": "o5",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "treatment",
+                "reason": "from_ticket"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "from_ticket"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAEdG9uZQAAAAdzZXNzaW9uAQAAAAVzaG9ydMA404l3Iy_CAKdYiqUJ1tQrqvHKThSYDwU-bd_n03V4",
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "a ramp mid-session keeps the session's arm",
+      "bundle": "ramp",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-2",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket_from": "a first turn issues a ticket of the frozen studies",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v2",
+            "is_pinned": false,
+            "overrides": {
+              "model": "o5",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "treatment",
+                "reason": "from_ticket"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "from_ticket"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAEdG9uZQAAAAdzZXNzaW9uAQAAAAVzaG9ydMA404l3Iy_CAKdYiqUJ1tQrqvHKThSYDwU-bd_n03V4",
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "a removed arm is arm_gone and its entry is kept",
+      "bundle": "arm-gone",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-2",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket_from": "a first turn issues a ticket of the frozen studies",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v3",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": null,
+                "reason": "arm_gone"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "from_ticket"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAEdG9uZQAAAAdzZXNzaW9uAQAAAAVzaG9ydMA404l3Iy_CAKdYiqUJ1tQrqvHKThSYDwU-bd_n03V4",
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "a new study in a layer the ticket holds is layer_taken",
+      "bundle": "new-study",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-2",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket_from": "a first turn issues a ticket of the frozen studies",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v4",
+            "is_pinned": false,
+            "overrides": {
+              "model": "o5",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-prompt",
+                "layer": "planner",
+                "unit": null,
+                "arm": null,
+                "reason": "layer_taken"
+              },
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "treatment",
+                "reason": "from_ticket"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "from_ticket"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAMAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAOcGxhbm5lci1wcm9tcHQAAAAAAAAAAAlhc3Npc3RhbnQAAAAEdG9uZQAAAAdzZXNzaW9uAQAAAAVzaG9ydAp6diAWWfZpL4psaUntNa5FQ7Ej5tlo_9IuIOD9_Pgk",
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "a layer whose ticket arm is gone stays taken for a new study",
+      "bundle": "new-study-arm-gone",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-2",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket_from": "a first turn issues a ticket of the frozen studies",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v5",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-prompt",
+                "layer": "planner",
+                "unit": null,
+                "arm": null,
+                "reason": "layer_taken"
+              },
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": null,
+                "reason": "arm_gone"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "from_ticket"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAMAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAOcGxhbm5lci1wcm9tcHQAAAAAAAAAAAlhc3Npc3RhbnQAAAAEdG9uZQAAAAdzZXNzaW9uAQAAAAVzaG9ydAp6diAWWfZpL4psaUntNa5FQ7Ej5tlo_9IuIOD9_Pgk",
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "a ticket holding arms in two studies of one layer keeps the first in document order",
+      "bundle": "new-study",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-2",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAOcGxhbm5lci1wcm9tcHQAAAAIZW5kX3VzZXIBAAAABXRlcnNl-PDLHcOZrmSeRyEKt_voP6u6HAY2dU5vkAnR9jy_rS8",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v4",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "terse",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-prompt",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "terse",
+                "reason": "from_ticket"
+              },
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": null,
+                "arm": null,
+                "reason": "layer_taken"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "assigned"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAMAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAOcGxhbm5lci1wcm9tcHQAAAAIZW5kX3VzZXIBAAAABXRlcnNlAAAACWFzc2lzdGFudAAAAAR0b25lAAAAB3Nlc3Npb24BAAAABXNob3J0Uma3rZZHr-fHdQ6a1r71HeAS8rlqts3JOD4RexYiGvo",
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "a ticket arm gone in an earlier study of the layer leaves a later held arm layer_taken",
+      "bundle": "new-study",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-2",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAOcGxhbm5lci1wcm9tcHQAAAAIZW5kX3VzZXIBAAAABGdvbmU1H9v34QzNxnCEpP_gwbrCrKnd-fzg3EQejcyVwndizg",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v4",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-prompt",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": null,
+                "reason": "arm_gone"
+              },
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": null,
+                "arm": null,
+                "reason": "layer_taken"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "assigned"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAMAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAOcGxhbm5lci1wcm9tcHQAAAAIZW5kX3VzZXIBAAAABGdvbmUAAAAJYXNzaXN0YW50AAAABHRvbmUAAAAHc2Vzc2lvbgEAAAAFc2hvcnSVLL7yFBO99hLtf6kPFxo40D3ITXO6w-JrWAadNa0yyw",
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "a later study the ticket holds without an arm is layer_taken in a taken layer",
+      "bundle": "new-study",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-2",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIAAAAACWFzc2lzdGFudAAAAA5wbGFubmVyLXByb21wdAAAAAhlbmRfdXNlcgEAAAAFdGVyc2VJIbsG-A7XWImAW5H6QnKaslhuGWQpQT2eU2HkatOuZw",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v4",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "terse",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-prompt",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "terse",
+                "reason": "from_ticket"
+              },
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": null,
+                "arm": null,
+                "reason": "layer_taken"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "assigned"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAMAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIAAAAACWFzc2lzdGFudAAAAA5wbGFubmVyLXByb21wdAAAAAhlbmRfdXNlcgEAAAAFdGVyc2UAAAAJYXNzaXN0YW50AAAABHRvbmUAAAAHc2Vzc2lvbgEAAAAFc2hvcnR8FuqkRxcSTsv1WrArcAGJuSAPdvIhQVD3_cE1TmVm3w",
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "a study recorded layer_taken before its layer's holder is from_ticket on the next turn",
+      "bundle": "new-study",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-2",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket_from": "a new study in a layer the ticket holds is layer_taken",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v4",
+            "is_pinned": false,
+            "overrides": {
+              "model": "o5",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-prompt",
+                "layer": "planner",
+                "unit": null,
+                "arm": null,
+                "reason": "from_ticket"
+              },
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "treatment",
+                "reason": "from_ticket"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "from_ticket"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAMAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAOcGxhbm5lci1wcm9tcHQAAAAAAAAAAAlhc3Npc3RhbnQAAAAEdG9uZQAAAAdzZXNzaW9uAQAAAAVzaG9ydAp6diAWWfZpL4psaUntNa5FQ7Ej5tlo_9IuIOD9_Pgk",
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "an anonymous first turn records the end-user study without a unit",
+      "bundle": "start",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "session_id": "session-0"
+      },
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v1",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 0.5,
+              "tone": "long"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": null,
+                "arm": null,
+                "reason": "unit_missing"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": null,
+                "reason": "no_arm"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": null,
+                "arm": null,
+                "reason": "unit_missing"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTAAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAAAAAAAAlhc3Npc3RhbnQAAAAEdG9uZQAAAAdzZXNzaW9uAHj7VJx71Jo1Cgd_1H7beYVsQkpb1Ikr0pSZrHOB_3lE",
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "a login mid-session leaves the end-user study without an arm",
+      "bundle": "start",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "session_id": "session-0",
+        "end_user_id": "user-2"
+      },
+      "ticket_from": "an anonymous first turn records the end-user study without a unit",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v1",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 0.5,
+              "tone": "long"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": null,
+                "arm": null,
+                "reason": "from_ticket"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": null,
+                "reason": "from_ticket"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": null,
+                "arm": null,
+                "reason": "unit_missing"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTAAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAAAAAAAAlhc3Npc3RhbnQAAAAEdG9uZQAAAAdzZXNzaW9uAHj7VJx71Jo1Cgd_1H7beYVsQkpb1Ikr0pSZrHOB_3lE",
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "a second config adds its entries to the ticket",
+      "bundle": "start",
+      "configs": [
+        "billing"
+      ],
+      "context": {
+        "session_id": "session-5",
+        "end_user_org_id": "org-1"
+      },
+      "ticket_from": "a first turn issues a ticket of the frozen studies",
+      "expect": {
+        "configs": [
+          {
+            "name": "billing",
+            "outcome": "evaluated",
+            "version_id": "billing-v1",
+            "is_pinned": false,
+            "overrides": {
+              "plan": "discount"
+            },
+            "studies": [
+              {
+                "study": "plan-offer",
+                "layer": "offers",
+                "unit": "end_user_org",
+                "arm": "discount",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAMAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAEdG9uZQAAAAdzZXNzaW9uAQAAAAVzaG9ydAAAAAdiaWxsaW5nAAAACnBsYW4tb2ZmZXIAAAAMZW5kX3VzZXJfb3JnAQAAAAhkaXNjb3VudGthx0keIj6dSyOcxUPWXUmdq2S9665QbyfHrBzOBQ-s",
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "configs not evaluated, not in the bundle or invalid keep their entries",
+      "bundle": "invalid",
+      "configs": [
+        "assistant",
+        "missing"
+      ],
+      "context": {
+        "end_user_id": "user-2",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket_from": "a second config adds its entries to the ticket",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "invalid_document",
+            "version_id": "assistant-broken",
+            "is_pinned": false
+          },
+          {
+            "name": "missing",
+            "outcome": "not_in_bundle"
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAMAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAEdG9uZQAAAAdzZXNzaW9uAQAAAAVzaG9ydAAAAAdiaWxsaW5nAAAACnBsYW4tb2ZmZXIAAAAMZW5kX3VzZXJfb3JnAQAAAAhkaXNjb3VudGthx0keIj6dSyOcxUPWXUmdq2S9665QbyfHrBzOBQ-s",
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "a trace-unit study never enters a ticket",
+      "bundle": "start",
+      "configs": [
+        "traces-only"
+      ],
+      "context": {
+        "end_user_id": "user-2",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "expect": {
+        "configs": [
+          {
+            "name": "traces-only",
+            "outcome": "evaluated",
+            "version_id": "traces-only-v1",
+            "is_pinned": false,
+            "overrides": {
+              "temperature": 1.5
+            },
+            "studies": [
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": null,
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "entries are sorted by UTF-8 bytes",
+      "bundle": "start",
+      "configs": [
+        "ordering"
+      ],
+      "context": {
+        "session_id": "session-5"
+      },
+      "expect": {
+        "configs": [
+          {
+            "name": "ordering",
+            "outcome": "evaluated",
+            "version_id": "ordering-v1",
+            "is_pinned": false,
+            "overrides": {
+              "a": 1,
+              "b": 1
+            },
+            "studies": [
+              {
+                "study": "𝔘",
+                "layer": "astral",
+                "unit": "session",
+                "arm": "x",
+                "reason": "assigned"
+              },
+              {
+                "study": "ｱ",
+                "layer": "halfwidth",
+                "unit": "session",
+                "arm": "y",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAIb3JkZXJpbmcAAAAD772xAAAAB3Nlc3Npb24BAAAAAXkAAAAIb3JkZXJpbmcAAAAE8J2UmAAAAAdzZXNzaW9uAQAAAAF4vaY9lN2W3hT4gp-1ky7ZnUc2B0KCWNF6JjxSZ4fUlr8",
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "no ticket is issued without a session id",
+      "bundle": "start",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-2",
+        "trace_id": "trace-1"
+      },
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v1",
+            "is_pinned": false,
+            "overrides": {
+              "model": "o5",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "long"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "treatment",
+                "reason": "assigned"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "end_user",
+                "arm": null,
+                "reason": "no_arm"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": null,
+        "is_ticket_rejected": false
+      }
+    },
+    {
+      "name": "a ticket with a context without a session id is rejected",
+      "bundle": "start",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-0",
+        "trace_id": "trace-1"
+      },
+      "ticket_from": "a first turn issues a ticket of the frozen studies",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v1",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "long"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "control",
+                "reason": "assigned"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "end_user",
+                "arm": null,
+                "reason": "no_arm"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": null,
+        "is_ticket_rejected": true
+      }
+    },
+    {
+      "name": "a ticket of another workspace is rejected",
+      "bundle": "other-workspace",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-0",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket_from": "a first turn issues a ticket of the frozen studies",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v1",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "long"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "control",
+                "reason": "assigned"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": null,
+                "reason": "no_arm"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQ1YTFmMGMyZS03YjNkLTRlOGYtOWE2Yy0xZDJlM2Y0YTViNmMAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAAB2NvbnRyb2wAAAAJYXNzaXN0YW50AAAABHRvbmUAAAAHc2Vzc2lvbgAtHgGi7G90aNftN6uTLp6l_wCwznYAf1ugIgRhcfZl_A",
+        "is_ticket_rejected": true
+      }
+    },
+    {
+      "name": "a ticket of another environment is rejected",
+      "bundle": "other-environment",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-0",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket_from": "a first turn issues a ticket of the frozen studies",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v1",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "control",
+                "reason": "assigned"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "assigned"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAHc3RhZ2luZwAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAAB2NvbnRyb2wAAAAJYXNzaXN0YW50AAAABHRvbmUAAAAHc2Vzc2lvbgEAAAAFc2hvcnQNZRFwylFK5rRyDfDWvtlUvRmJq_MOAuIGt2fqhxYa_g",
+        "is_ticket_rejected": true
+      }
+    },
+    {
+      "name": "a ticket of another session is rejected",
+      "bundle": "start",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-0",
+        "session_id": "session-0",
+        "trace_id": "trace-1"
+      },
+      "ticket_from": "a first turn issues a ticket of the frozen studies",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v1",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "long"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "control",
+                "reason": "assigned"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": null,
+                "reason": "no_arm"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTAAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAAB2NvbnRyb2wAAAAJYXNzaXN0YW50AAAABHRvbmUAAAAHc2Vzc2lvbgDF5niUIjuYtBty4HEqD-EUrubqi0C_5MXIhgH72HN6Yw",
+        "is_ticket_rejected": true
+      }
+    },
+    {
+      "name": "a ticket with a changed byte is rejected",
+      "bundle": "start",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-0",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLDUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAEdG9uZQAAAAdzZXNzaW9uAQAAAAVzaG9ydMA404l3Iy_CAKdYiqUJ1tQrqvHKThSYDwU-bd_n03V4",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v1",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "control",
+                "reason": "assigned"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "assigned"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAAB2NvbnRyb2wAAAAJYXNzaXN0YW50AAAABHRvbmUAAAAHc2Vzc2lvbgEAAAAFc2hvcnRVG03_9q3TRSOJY15r-5eadMAgDWz1BcwtrOXb9CWjDA",
+        "is_ticket_rejected": true
+      }
+    },
+    {
+      "name": "a truncated ticket is rejected",
+      "bundle": "start",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-0",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAEdG9uZQAAAAdzZXNzaW9uAQAAAAVzaG9ydMA404l3Iy_CAKdYiqUJ1tQrqvHKThSYDwU-bd_n03U",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v1",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "control",
+                "reason": "assigned"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "assigned"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAAB2NvbnRyb2wAAAAJYXNzaXN0YW50AAAABHRvbmUAAAAHc2Vzc2lvbgEAAAAFc2hvcnRVG03_9q3TRSOJY15r-5eadMAgDWz1BcwtrOXb9CWjDA",
+        "is_ticket_rejected": true
+      }
+    },
+    {
+      "name": "a ticket signed with another key is rejected",
+      "bundle": "start",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-0",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAEdG9uZQAAAAdzZXNzaW9uAQAAAAVzaG9ydGpYt_ZDQVd_RDdB-cLFCFKrUgssqf-6rYXta5WcimR-",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v1",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "control",
+                "reason": "assigned"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "assigned"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAAB2NvbnRyb2wAAAAJYXNzaXN0YW50AAAABHRvbmUAAAAHc2Vzc2lvbgEAAAAFc2hvcnRVG03_9q3TRSOJY15r-5eadMAgDWz1BcwtrOXb9CWjDA",
+        "is_ticket_rejected": true
+      }
+    },
+    {
+      "name": "a ticket that is not base64url is rejected",
+      "bundle": "start",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-0",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket": "not a ticket!",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v1",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "control",
+                "reason": "assigned"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "assigned"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAAB2NvbnRyb2wAAAAJYXNzaXN0YW50AAAABHRvbmUAAAAHc2Vzc2lvbgEAAAAFc2hvcnRVG03_9q3TRSOJY15r-5eadMAgDWz1BcwtrOXb9CWjDA",
+        "is_ticket_rejected": true
+      }
+    },
+    {
+      "name": "a padded ticket is rejected",
+      "bundle": "start",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-0",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAEdG9uZQAAAAdzZXNzaW9uAQAAAAVzaG9ydMA404l3Iy_CAKdYiqUJ1tQrqvHKThSYDwU-bd_n03V4====",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v1",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "control",
+                "reason": "assigned"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "assigned"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAAB2NvbnRyb2wAAAAJYXNzaXN0YW50AAAABHRvbmUAAAAHc2Vzc2lvbgEAAAAFc2hvcnRVG03_9q3TRSOJY15r-5eadMAgDWz1BcwtrOXb9CWjDA",
+        "is_ticket_rejected": true
+      }
+    },
+    {
+      "name": "an empty ticket is rejected",
+      "bundle": "start",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-0",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket": "",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v1",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "control",
+                "reason": "assigned"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "assigned"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAAB2NvbnRyb2wAAAAJYXNzaXN0YW50AAAABHRvbmUAAAAHc2Vzc2lvbgEAAAAFc2hvcnRVG03_9q3TRSOJY15r-5eadMAgDWz1BcwtrOXb9CWjDA",
+        "is_ticket_rejected": true
+      }
+    },
+    {
+      "name": "a signed ticket with a byte after its entries is rejected",
+      "bundle": "start",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-0",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAEdG9uZQAAAAdzZXNzaW9uAQAAAAVzaG9ydAAdq-lh3fjCONVsjbX-iVilsYASUoUyV9_AqonyLo9ZFg",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v1",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "control",
+                "reason": "assigned"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "assigned"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAAB2NvbnRyb2wAAAAJYXNzaXN0YW50AAAABHRvbmUAAAAHc2Vzc2lvbgEAAAAFc2hvcnRVG03_9q3TRSOJY15r-5eadMAgDWz1BcwtrOXb9CWjDA",
+        "is_ticket_rejected": true
+      }
+    },
+    {
+      "name": "a signed ticket of format version 2 is rejected",
+      "bundle": "start",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-0",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket": "AgAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudAAAAAlhc3Npc3RhbnQAAAAEdG9uZQAAAAdzZXNzaW9uAQAAAAVzaG9ydC5EAAXYrb8NeQB3rdh_X0Obtjn5k35dIo7S3j6Ip4tq",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v1",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "control",
+                "reason": "assigned"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "assigned"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAAB2NvbnRyb2wAAAAJYXNzaXN0YW50AAAABHRvbmUAAAAHc2Vzc2lvbgEAAAAFc2hvcnRVG03_9q3TRSOJY15r-5eadMAgDWz1BcwtrOXb9CWjDA",
+        "is_ticket_rejected": true
+      }
+    },
+    {
+      "name": "a signed ticket with unsorted entries is rejected",
+      "bundle": "start",
+      "configs": [
+        "assistant"
+      ],
+      "context": {
+        "end_user_id": "user-0",
+        "session_id": "session-5",
+        "trace_id": "trace-1"
+      },
+      "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAABHRvbmUAAAAHc2Vzc2lvbgEAAAAFc2hvcnQAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAACXRyZWF0bWVudErooQamFBDd-frx0bq79B_wnfmOpxdVKfectJzElq-S",
+      "expect": {
+        "configs": [
+          {
+            "name": "assistant",
+            "outcome": "evaluated",
+            "version_id": "assistant-v1",
+            "is_pinned": false,
+            "overrides": {
+              "model": "base",
+              "prompt": "plain",
+              "temperature": 1.5,
+              "tone": "short"
+            },
+            "studies": [
+              {
+                "study": "planner-model",
+                "layer": "planner",
+                "unit": "end_user",
+                "arm": "control",
+                "reason": "assigned"
+              },
+              {
+                "study": "tone",
+                "layer": "writer",
+                "unit": "session",
+                "arm": "short",
+                "reason": "assigned"
+              },
+              {
+                "study": "per-trace",
+                "layer": "calls",
+                "unit": "trace",
+                "arm": "hot",
+                "reason": "assigned"
+              }
+            ]
+          }
+        ],
+        "ticket": "AQAAACQwYjZhMmU0Yy05ZDFmLTRjM2UtOGE3Yi01ZjJkMWUwYzliOGEAAAAEcHJvZAAAAAlzZXNzaW9uLTUAAAAAAAAABwAAAAIAAAAJYXNzaXN0YW50AAAADXBsYW5uZXItbW9kZWwAAAAIZW5kX3VzZXIBAAAAB2NvbnRyb2wAAAAJYXNzaXN0YW50AAAABHRvbmUAAAAHc2Vzc2lvbgEAAAAFc2hvcnRVG03_9q3TRSOJY15r-5eadMAgDWz1BcwtrOXb9CWjDA",
+        "is_ticket_rejected": true
+      }
+    }
+  ]
+}
