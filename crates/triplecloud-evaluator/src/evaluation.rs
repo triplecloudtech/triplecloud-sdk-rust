@@ -442,6 +442,16 @@ impl<'s> StudyDecision<'s> {
             .into_iter()
             .flat_map(|arm| arm.parameters().keys().map(String::as_str))
     }
+
+    /// The names of the parameters any arm of the study lays over the document's, whatever arm
+    /// the request is in: what reading tells a request in the study from one outside it. A name
+    /// several arms override comes once per arm.
+    pub fn study_parameter_names(&self) -> impl Iterator<Item = &'s str> + use<'s> {
+        self.study
+            .arms()
+            .iter()
+            .flat_map(|arm| arm.parameters().keys().map(String::as_str))
+    }
 }
 
 /// Why a request is, or is not, in an arm of a study.

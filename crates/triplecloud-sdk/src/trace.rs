@@ -25,7 +25,7 @@ use opentelemetry::{
     baggage::{Baggage, BaggageExt},
 };
 use triplecloud_evaluator::{
-    context::RequestContext, evaluation::AssignmentReason, ticket::TicketInput,
+    context::RequestContext, document::StudyUnit, evaluation::AssignmentReason, ticket::TicketInput,
 };
 
 use crate::{
@@ -218,8 +218,9 @@ struct ScopeState {
     is_killed: bool,
     next_call_sequence: u32,
     ticket: Option<String>,
-    /// The (config, study) pairs the trace has recorded an exposure for.
-    exposed: HashSet<(String, String)>,
+    /// The (config, study, call) the trace has recorded an exposure for. The call sequence is
+    /// set only for a request-unit study, whose every call is a unit of its own.
+    exposed: HashSet<(String, String, Option<u32>)>,
     /// What the trace's calls cost so far, in US dollars, from the usage they reported.
     cost_usd: f64,
 }
@@ -379,11 +380,9 @@ impl TraceScope {
         }
         drop(state);
         // The exposure of a study that sets the guards, once the call is sure to begin and
-        // outside the lock `expose` takes. A defaulted guard is not recorded: every call reads
-        // it, so the event would only repeat what the call's own reads record.
-        if guard_value.source == ValueSource::Override {
-            call.record_read(guards.name(), guard_value.source);
-        }
+        // outside the lock `expose` takes. A defaulted guard is not recorded as defaulted: every
+        // call reads it, so the event would only repeat what the call's own reads record.
+        call.expose_studies_of(guards.name());
         Ok(call)
     }
 
@@ -463,18 +462,20 @@ impl TraceScope {
         }
     }
 
-    /// Record the exposure of `study` of `config` unless the trace already has. The hashed unit
-    /// is left out when the call does not know the unit's id: a ticket can keep a unit the call
-    /// was not given.
+    /// Record the exposure of `study` of `config` unless the trace already has, or, for a
+    /// request-unit study, unless this call already has. The hashed unit is left out when the
+    /// call does not know the unit's id: a ticket can keep a unit the call was not given.
     fn expose(&self, call: &CallDecision, study: &ServedStudy) {
         let (Some(arm), Some(unit), Some(held)) = (study.arm(), study.unit(), call.held.as_ref())
         else {
             return;
         };
-        let is_new = self
-            .lock_state()
-            .exposed
-            .insert((call.config.clone(), study.study().to_owned()));
+        let call_sequence = (unit == StudyUnit::LlmRequest).then_some(call.call_sequence);
+        let is_new = self.lock_state().exposed.insert((
+            call.config.clone(),
+            study.study().to_owned(),
+            call_sequence,
+        ));
         if !is_new {
             return;
         }
@@ -599,21 +600,8 @@ impl CallDecision {
     }
 
     fn record_read(&self, parameter: &str, source: ValueSource) {
+        self.expose_studies_of(parameter);
         match source {
-            ValueSource::Override => {
-                let Some(ServedConfig::Evaluated(config)) = &self.served else {
-                    return;
-                };
-                for study in config.studies() {
-                    let is_in_arm = matches!(
-                        study.reason(),
-                        AssignmentReason::Assigned | AssignmentReason::FromTicket
-                    );
-                    if is_in_arm && study.overrides_parameter(parameter) {
-                        self.scope.expose(self, study);
-                    }
-                }
-            }
             ValueSource::Default(
                 reason @ (DefaultReason::NotInBundle
                 | DefaultReason::InvalidDocument
@@ -626,7 +614,26 @@ impl CallDecision {
                     KeyValue::new(attributes::PARAMETER_REASON, reason.as_str()),
                 ],
             ),
-            ValueSource::Default(DefaultReason::NoDecision | DefaultReason::NotOverridden) => {}
+            ValueSource::Override
+            | ValueSource::Default(DefaultReason::NoDecision | DefaultReason::NotOverridden) => {}
+        }
+    }
+
+    /// Record the exposure of every study the call is in an arm of that `parameter` belongs to,
+    /// whatever its own arm serves: a baseline arm that overrides nothing is exposed as its
+    /// study's other arms are, so the study's arms can be compared.
+    fn expose_studies_of(&self, parameter: &str) {
+        let Some(ServedConfig::Evaluated(config)) = &self.served else {
+            return;
+        };
+        for study in config.studies() {
+            let is_in_arm = matches!(
+                study.reason(),
+                AssignmentReason::Assigned | AssignmentReason::FromTicket
+            );
+            if is_in_arm && study.is_study_parameter(parameter) {
+                self.scope.expose(self, study);
+            }
         }
     }
 
