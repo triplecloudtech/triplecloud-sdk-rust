@@ -101,7 +101,7 @@ pub struct ServedStudy {
     layer: String,
     unit: Option<StudyUnit>,
     arm: Option<String>,
-    arm_parameter_names: Vec<String>,
+    study_parameter_names: Vec<String>,
     reason: AssignmentReason,
 }
 
@@ -112,9 +112,20 @@ impl ServedStudy {
             layer: decision.layer().to_owned(),
             unit: decision.unit(),
             arm: decision.arm().map(str::to_owned),
-            arm_parameter_names: decision.arm_parameter_names().map(str::to_owned).collect(),
+            study_parameter_names: Self::collect_study_parameter_names(decision),
             reason: decision.reason(),
         }
+    }
+
+    /// The parameters any arm overrides, sorted and without repeats, for a binary search.
+    fn collect_study_parameter_names(decision: &StudyDecision<'_>) -> Vec<String> {
+        let mut names: Vec<String> = decision
+            .study_parameter_names()
+            .map(str::to_owned)
+            .collect();
+        names.sort_unstable();
+        names.dedup();
+        names
     }
 
     /// The study's name.
@@ -137,10 +148,10 @@ impl ServedStudy {
         self.arm.as_deref()
     }
 
-    /// Whether the arm the call is in overrides `parameter`.
-    pub fn overrides_parameter(&self, parameter: &str) -> bool {
-        // In name order: the evaluator gives them from the arm's sorted map.
-        self.arm_parameter_names
+    /// Whether some arm of the study overrides `parameter`: a call in an arm that reads it is
+    /// exposed to the study, whether its own arm overrides it or serves the document's value.
+    pub fn is_study_parameter(&self, parameter: &str) -> bool {
+        self.study_parameter_names
             .binary_search_by(|name| name.as_str().cmp(parameter))
             .is_ok()
     }

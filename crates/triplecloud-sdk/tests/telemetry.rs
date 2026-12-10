@@ -26,6 +26,7 @@ use opentelemetry_sdk::{
 };
 use time::OffsetDateTime;
 use triplecloud_sdk::{
+    decision::ServedConfig,
     delivery::{BundleDelivery, DeliveryOptions},
     parameters::Parameter,
     runtime::{Runtime, RuntimeOptions},
@@ -121,7 +122,7 @@ fn events_named<'a>(span: &'a SpanData, name: &str) -> Vec<&'a [KeyValue]> {
 }
 
 #[tokio::test]
-async fn an_arm_is_exposed_once_per_trace_on_the_first_read_of_a_parameter_it_overrides() {
+async fn an_arm_is_exposed_once_per_trace_and_a_per_call_arm_once_per_call() {
     let signer = TestSigner::new("k1", 1);
     let service = serving(&signer, DOCUMENT).await;
     let runtime = runtime_with(delivery_options(&service), RuntimeOptions::new()).await;
@@ -196,9 +197,65 @@ async fn an_arm_is_exposed_once_per_trace_on_the_first_read_of_a_parameter_it_ov
                 .all(|attribute| !attribute.value.as_str().contains("session-4"))
         );
     }
-    // The second call of the trace exposes nothing again, the per-call study included: the
-    // exposure is once per trace, config and study.
-    assert!(events_named(&finished(&exporter, "second"), "feature_flag.evaluation").is_empty());
+    // The second call is a unit of its own for the per-call study, so it is exposed again; the
+    // session study is exposed once per trace.
+    let second = finished(&exporter, "second");
+    let second_exposures = events_named(&second, "feature_flag.evaluation");
+    assert_eq!(second_exposures.len(), 1);
+    assert_eq!(
+        attribute(second_exposures[0], attributes::FEATURE_FLAG_KEY),
+        Some(&Value::from("support-agent/per-call"))
+    );
+    assert_ne!(
+        attribute(second_exposures[0], attributes::FEATURE_FLAG_CONTEXT_ID),
+        Some(&Value::from(FIRST_CALL_CONTEXT_ID))
+    );
+}
+
+#[tokio::test]
+async fn a_call_in_a_baseline_arm_that_overrides_nothing_is_exposed() {
+    // `control` holds all slots but the last, so the session lands in it.
+    let document = r#"{
+        "parameters": {"tone": "long"},
+        "studies": [
+            {"name": "tone", "unit": "session", "layer": "writer", "salt": "tone-v1",
+             "fallback": {"exclude": true},
+             "arms": [
+                {"name": "control", "slots": [0, 9999], "parameters": {}},
+                {"name": "short", "slots": [9999, 10000], "parameters": {"tone": "short"}}
+             ]}
+        ]
+    }"#;
+    let signer = TestSigner::new("k1", 1);
+    let service = serving(&signer, document).await;
+    let runtime = runtime_with(delivery_options(&service), RuntimeOptions::new()).await;
+    let (provider, exporter) = spans();
+    let scope = runtime.join_trace(TraceIdentity::new(trace_id()).with_session_id("session-4"));
+
+    in_span(&provider, "call", || {
+        let call = scope.begin_call(CONFIG).unwrap();
+        let Some(ServedConfig::Evaluated(config)) = call.served() else {
+            panic!("the config is evaluated");
+        };
+        assert_eq!(config.studies()[0].arm(), Some("control"));
+        assert_eq!(
+            call.read(&Parameter::new("tone", String::new())).value,
+            "long"
+        );
+        call.read(&Parameter::new("unrelated", 0_u32));
+    });
+
+    let span = finished(&exporter, "call");
+    let exposures = events_named(&span, "feature_flag.evaluation");
+    assert_eq!(exposures.len(), 1);
+    assert_eq!(
+        attribute(exposures[0], attributes::FEATURE_FLAG_VARIANT),
+        Some(&Value::from("control"))
+    );
+    assert_eq!(
+        attribute(exposures[0], attributes::FEATURE_FLAG_CONTEXT_ID),
+        Some(&Value::from(SESSION_4_CONTEXT_ID))
+    );
 }
 
 #[tokio::test]
