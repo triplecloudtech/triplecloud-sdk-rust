@@ -1,0 +1,169 @@
+// The delivery protocols of the config service: the poll, by which an agent replica asks for the signed bundle
+// of its environment and what the service answers (bodies are binary protobuf, sent as
+// `application/x-protobuf` both ways), and the kill stream, a server-sent event stream that carries kills to the replicas that hold the killed item.
+
+syntax = "proto3";
+
+package triplecloud.agent_config.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+import "triplecloud/agent_config/v1/bundle.proto";
+
+// One poll of an SDK replica for the bundle of its environment. The workspace is never in the request: the service takes it from the SDK key.
+message PollRequest {
+  // The slug of the environment to poll. An environment the workspace does not have is answered with HTTP 404, not with a PollResponse.
+  string environment = 1;
+
+  // The etag of the bundle the replica holds, exactly as the service sent it in a FullBundle or a DeltaBundle, or empty when the replica holds none. It is opaque: a replica never builds, edits or compares it. One the service cannot read is treated as empty.
+  string etag = 2;
+
+  // The name of the SDK making the poll, for diagnostics only. It never changes the answer.
+  string sdk_name = 3;
+
+  // The version of the SDK making the poll, for diagnostics only. It never changes the answer.
+  string sdk_version = 4;
+
+  // The highest bundle feature level the SDK supports: one integer shared by every SDK, compared with the current bundle's min_sdk_feature_level. Zero when the SDK does not report one, which is below every stated minimum.
+  uint32 sdk_feature_level = 5;
+
+  // Reserved for the quota demand a replica will state.
+  reserved 6 to 9;
+}
+
+// The answer to a poll. Exactly one outcome is set, and every answer carries the poll interval. A replica that finds no outcome set, or one it does not know, keeps the bundle it holds and polls again after the poll interval.
+message PollResponse {
+  // What the service has for the replica.
+  oneof outcome {
+    // The replica's bundle is the current one.
+    NotModified not_modified = 1;
+
+    // The current signed bundle, because the replica holds none, or holds one that no smaller delta can serve (its base is not stored, the delta is not smaller, or its etag is unreadable).
+    FullBundle full = 2;
+
+    // The environment has no signed bundle to serve.
+    NoBundle no_bundle = 3;
+
+    // The current signed bundle as the edits that rebuild it from a bundle the replica holds, because that is shorter than sending it whole.
+    DeltaBundle delta = 4;
+
+    // The current bundle needs a higher SDK feature level than the request reported. It is checked before every other outcome.
+    SdkTooOld sdk_too_old = 5;
+  }
+
+  // How long the replica waits before its next poll: the current bundle's poll_interval, or the default when the bundle states none or there is no bundle. It is always set, in every outcome.
+  google.protobuf.Duration poll_interval = 6;
+
+  // Reserved for the quota leases the service will grant.
+  reserved 7 to 9;
+}
+
+// The replica's bundle is current: its etag is the one the service would mint now. The replica keeps serving the bundle it holds.
+message NotModified {}
+
+// The environment has no signed bundle to serve: it has no release yet, or its latest bundle is not signed yet. The service never falls back to an older signed bundle. A replica keeps serving what it holds and polls again after the poll interval.
+message NoBundle {}
+
+// The current bundle needs required_sdk_feature_level, above the sdk_feature_level of the request. No bundle is sent: the replica keeps its last good bundle and polls again after the poll interval.
+message SdkTooOld {
+  // The current bundle's min_sdk_feature_level.
+  uint32 required_sdk_feature_level = 1;
+}
+
+// The current bundle of the environment.
+message FullBundle {
+  // The bundle exactly as the config registry stored it, signature included.
+  SignedBundle bundle = 1;
+
+  // The etag of this bundle, to send back as PollRequest.etag. It changes whenever the bundle is signed again, even when its serial stays.
+  string etag = 2;
+}
+
+// The current bundle of the environment as a delta against the bundle the replica holds.
+message DeltaBundle {
+  // The delta that rebuilds the current bundle.
+  BundleDelta delta = 1;
+
+  // The etag of the bundle the delta rebuilds, to send back as PollRequest.etag. It changes whenever the bundle is signed again, even when its serial stays.
+  string etag = 2;
+}
+
+// A SignedBundle expressed as edits to the payload of another one. The reference algorithm that applies it is `apply_bundle_delta` in the `trust-agent-config` crate, as `verify_bundle` is the reference algorithm that checks a SignedBundle. A replica rebuilds the SignedBundle by applying the edits in order to the payload bytes of the bundle at base_serial, then verifies the result exactly as it verifies a SignedBundle. A replica that holds a bundle of another serial than base_serial, or whose rebuild or verification fails, discards the delta and polls with an empty etag.
+message BundleDelta {
+  // The serial of the bundle whose payload the edits apply to.
+  uint64 base_serial = 1;
+
+  // The edits, applied in order: each appends bytes to the new payload.
+  repeated PayloadEdit edits = 2;
+
+  // As on SignedBundle: the id of the workspace key that made the signature.
+  string key_id = 3;
+
+  // As on SignedBundle: the instant the signature was made.
+  google.protobuf.Timestamp signed_at = 4;
+
+  // As on SignedBundle: the end of the lifetime of the signature.
+  google.protobuf.Timestamp expires_at = 5;
+
+  // As on SignedBundle: the Ed25519 signature over the rebuilt bundle.
+  bytes signature = 6;
+}
+
+// One step of rebuilding a payload. Exactly one kind is set; an edit with none makes the delta unusable.
+message PayloadEdit {
+  oneof edit {
+    // Appends a range of the base payload.
+    PayloadCopy copy = 1;
+
+    // Appends bytes the base payload does not have.
+    PayloadInsert insert = 2;
+  }
+}
+
+// Appends `length` bytes of the base payload from `offset`. A range that does not lie inside the base payload makes the delta unusable.
+message PayloadCopy {
+  // Where in the base payload the range starts.
+  uint64 offset = 1;
+
+  // How many bytes the range holds.
+  uint64 length = 2;
+}
+
+// Appends its bytes to the new payload.
+message PayloadInsert {
+  // The bytes to append.
+  bytes bytes = 1;
+}
+
+// How urgently a replica must drop the item a kill names.
+enum KillSeverity {
+  // Not a severity. A replica that reads it treats the kill as critical.
+  KILL_SEVERITY_UNSPECIFIED = 0;
+
+  // The replica drops the item from the next trace.
+  KILL_SEVERITY_BEST_EFFORT = 1;
+
+  // The replica drops the item from the next LLM call, and flags the trace it interrupts `tc.killed`.
+  KILL_SEVERITY_CRITICAL = 2;
+}
+
+// The item a kill removes.
+message KillTarget {
+  // The name of the config the item belongs to.
+  string config = 1;
+
+  // The item as a JSON Pointer (RFC 6901) into the live version of the config: inside a parameter override or a study, so at least two segments, the first `parameters` or `studies`.
+  string pointer = 2;
+}
+
+// One kill of the kill stream: the data of its `kill` event, as standard base64 of this message.
+message KillCommand {
+  // How urgently the replica must drop the item.
+  KillSeverity severity = 1;
+
+  // The item to drop.
+  KillTarget target = 2;
+
+  // The latest signed bundle of the environment when the event was built: its serial is at or above the id of the event. A replica verifies it exactly as it verifies a bundle from a poll.
+  SignedBundle bundle = 3;
+}

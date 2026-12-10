@@ -12,6 +12,9 @@ in this repository first, then in every port.
 | `anti_shuffle.json` | Ramping an arm's slot range keeps every unit already in an arm in it. |
 | `evaluate/studies.json` | Evaluating the configs a request names: versions, overrides and, per study, the unit, arm and reason. |
 | `evaluate/tickets.json` | The session ticket: its exact bytes, its verification, and evaluating a session from it. |
+| `verify/vectors.json` | Verifying a signed bundle: every check of the reference verifier, in order. |
+| `delta/vectors.json` | Rebuilding a signed bundle from a delta against the payload a replica holds. |
+| `runtime/units.json` | The unit ids the SDK runtime hands the evaluator (the trace id's text and the call sequence), and the hashed unit of an exposure. |
 
 Later stories add files beside these; each file states its own format here.
 
@@ -330,3 +333,47 @@ one entry per frozen study the accepted ticket does not list: the unit hashed or
 or none. A `layer_taken` or `unit_missing` study is recorded with no unit and no arm. A config
 answered twice is recorded once; both answers read only the ticket the call was given. The serial
 is the accepted ticket's, else the bundle's. With no entry at all, `ticket` is `null`.
+
+## `verify/vectors.json` and `delta/vectors.json`
+
+Both are made by a test in the control plane (`crates/trust-agent-config/tests/sdk_vectors.rs` in
+trust) from its own signer and delta builder, and copied here byte for byte; they are never edited
+by hand. Bytes are standard padded base64 of protobuf messages
+(`proto/triplecloud/agent_config/v1/`). The Rust runner is
+`crates/triplecloud-sdk/tests/verification_vectors.rs`.
+
+`verify/vectors.json`: `workspace_id`, `sdk_feature_level`, `keys` (the `items` of
+`GET /sdk/v1/signing-keys`) and `cases`. A case has `name`, `now` (RFC 3339), `bundle` (a
+`SignedBundle`) and `expected`: `accepted`, with the payload's `serial`, or the first check that
+fails (`unknown_key`, `key_no_longer_valid`, `malformed_envelope`, `invalid_signature`, `expired`,
+`other_workspace`, `sdk_too_old`).
+
+`delta/vectors.json`: `base_payload` (the payload bytes the replica holds) and `cases`. A case has
+`name`, `delta` (a `BundleDelta`) and `expected`: `applied`, with `bundle` the rebuilt
+`SignedBundle` compared byte for byte, or the error (`copy_outside_base`, `empty_edit`).
+
+## `runtime/units.json`
+
+Pins the canonical unit ids of the SDK runtime, which M2 hashes as given. The Rust runner is
+`crates/triplecloud-sdk/tests/runtime_vectors.rs`. The slots were computed by an independent
+implementation (Python `hashlib`), never by the crate.
+
+Top-level keys: `workspace_id`, `config`, `document` (the JSON document of `config` in a bundle of
+that workspace), `trace_id_bytes_cases`, `trace_id_hex_cases`, `call_cases` and `exposure_cases`.
+
+- A `trace_id_bytes_cases` case has `name`, `bytes` (the 16 bytes of an OpenTelemetry trace id) and
+  `expect`: `{"unit_id": ...}`, the trace id as a unit id, or `"invalid"` for the all-zero id.
+- A `trace_id_hex_cases` case has `name`, `hex` (a trace id as text) and `expect`: the unit id, or
+  `"malformed"` for text that is not 32 hexadecimal digits, or `"invalid"`. A port that takes trace
+  ids only as bytes or numbers skips these.
+- A `call_cases` case has `name`, `trace_id_bytes`, and `calls`: the LLM calls of that one trace,
+  in the order they begin. Each has `call_sequence`, `unit_id` (the `llm_request` unit id of the
+  call), `slot` and `arm`, what the document's study assigns the call.
+
+A trace id is written as 32 lowercase hexadecimal digits, whatever case it arrived in. The calls
+of a trace are numbered from 0 in the order they begin, by every caller that joins the trace's
+scope.
+
+An `exposure_cases` case has `name`, `workspace_id`, `unit` (a unit's wire name), `unit_id` and
+`context_id`: the `feature_flag.context.id` of an exposure, the lowercase hex SHA-256 of the UTF-8
+text `<workspace_id>:<unit>:<unit_id>`.

@@ -1,0 +1,338 @@
+{
+  "workspace_id": "0192f0f0-0000-7000-8000-00000000000a",
+  "config": "support-agent",
+  "document": {
+    "parameters": {
+      "temperature": 0.7
+    },
+    "studies": [
+      {
+        "name": "per-call",
+        "unit": "llm_request",
+        "layer": "calls",
+        "salt": "calls-v1",
+        "fallback": {
+          "exclude": true
+        },
+        "arms": [
+          {
+            "name": "cold",
+            "slots": [
+              0,
+              5000
+            ],
+            "parameters": {
+              "temperature": 0.1
+            }
+          },
+          {
+            "name": "hot",
+            "slots": [
+              5000,
+              10000
+            ],
+            "parameters": {
+              "temperature": 1.5
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "trace_id_bytes_cases": [
+    {
+      "name": "ascending bytes",
+      "bytes": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16
+      ],
+      "expect": {
+        "unit_id": "0102030405060708090a0b0c0d0e0f10"
+      }
+    },
+    {
+      "name": "high bytes are written in lowercase",
+      "bytes": [
+        171,
+        205,
+        239,
+        255,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16
+      ],
+      "expect": {
+        "unit_id": "abcdefff101010101010101010101010"
+      }
+    },
+    {
+      "name": "leading zero bytes keep their digits",
+      "bytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ],
+      "expect": {
+        "unit_id": "00000000000000000000000000000001"
+      }
+    },
+    {
+      "name": "all zero is invalid",
+      "bytes": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expect": "invalid"
+    }
+  ],
+  "trace_id_hex_cases": [
+    {
+      "name": "lowercase hex",
+      "hex": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "expect": {
+        "unit_id": "4bf92f3577b34da6a3ce929d0e0e4736"
+      }
+    },
+    {
+      "name": "uppercase hex is written in lowercase",
+      "hex": "4BF92F3577B34DA6A3CE929D0E0E4736",
+      "expect": {
+        "unit_id": "4bf92f3577b34da6a3ce929d0e0e4736"
+      }
+    },
+    {
+      "name": "31 digits are malformed",
+      "hex": "4bf92f3577b34da6a3ce929d0e0e473",
+      "expect": "malformed"
+    },
+    {
+      "name": "33 digits are malformed",
+      "hex": "4bf92f3577b34da6a3ce929d0e0e47361",
+      "expect": "malformed"
+    },
+    {
+      "name": "a non-hex digit is malformed",
+      "hex": "4bf92f3577b34da6a3ce929d0e0e473g",
+      "expect": "malformed"
+    },
+    {
+      "name": "a dashed uuid form is malformed",
+      "hex": "4bf92f35-77b3-4da6-a3ce-929d0e0e",
+      "expect": "malformed"
+    },
+    {
+      "name": "all zero is invalid",
+      "hex": "00000000000000000000000000000000",
+      "expect": "invalid"
+    }
+  ],
+  "call_cases": [
+    {
+      "name": "one trace, six calls",
+      "trace_id_bytes": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16
+      ],
+      "calls": [
+        {
+          "call_sequence": 0,
+          "unit_id": "0102030405060708090a0b0c0d0e0f10/0",
+          "slot": 5094,
+          "arm": "hot"
+        },
+        {
+          "call_sequence": 1,
+          "unit_id": "0102030405060708090a0b0c0d0e0f10/1",
+          "slot": 1101,
+          "arm": "cold"
+        },
+        {
+          "call_sequence": 2,
+          "unit_id": "0102030405060708090a0b0c0d0e0f10/2",
+          "slot": 6826,
+          "arm": "hot"
+        },
+        {
+          "call_sequence": 3,
+          "unit_id": "0102030405060708090a0b0c0d0e0f10/3",
+          "slot": 4505,
+          "arm": "cold"
+        },
+        {
+          "call_sequence": 4,
+          "unit_id": "0102030405060708090a0b0c0d0e0f10/4",
+          "slot": 5394,
+          "arm": "hot"
+        },
+        {
+          "call_sequence": 5,
+          "unit_id": "0102030405060708090a0b0c0d0e0f10/5",
+          "slot": 396,
+          "arm": "cold"
+        }
+      ]
+    },
+    {
+      "name": "another trace, four calls",
+      "trace_id_bytes": [
+        171,
+        205,
+        239,
+        255,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16
+      ],
+      "calls": [
+        {
+          "call_sequence": 0,
+          "unit_id": "abcdefff101010101010101010101010/0",
+          "slot": 8696,
+          "arm": "hot"
+        },
+        {
+          "call_sequence": 1,
+          "unit_id": "abcdefff101010101010101010101010/1",
+          "slot": 3415,
+          "arm": "cold"
+        },
+        {
+          "call_sequence": 2,
+          "unit_id": "abcdefff101010101010101010101010/2",
+          "slot": 2257,
+          "arm": "cold"
+        },
+        {
+          "call_sequence": 3,
+          "unit_id": "abcdefff101010101010101010101010/3",
+          "slot": 9923,
+          "arm": "hot"
+        }
+      ]
+    }
+  ],
+  "exposure_cases": [
+    {
+      "name": "a session",
+      "workspace_id": "0192f0f0-0000-7000-8000-00000000000a",
+      "unit": "session",
+      "unit_id": "session-4",
+      "context_id": "7256bc6c7e70b968b4eb0136b7e7a503bdfbe8ea33fad25a4a88e9b823a33c91"
+    },
+    {
+      "name": "an end user",
+      "workspace_id": "0192f0f0-0000-7000-8000-00000000000a",
+      "unit": "end_user",
+      "unit_id": "user-42",
+      "context_id": "b24e022ec2cf480e01e2f14379752f36c5807f2d8a4dbaa7dc4e7d9ff347f19e"
+    },
+    {
+      "name": "an end user org",
+      "workspace_id": "0192f0f0-0000-7000-8000-00000000000a",
+      "unit": "end_user_org",
+      "unit_id": "acme",
+      "context_id": "c72b7ab3d7395ee433c4ff1efc1daab3514154ff98f12fc48255a74f96934ba4"
+    },
+    {
+      "name": "a trace",
+      "workspace_id": "0192f0f0-0000-7000-8000-00000000000a",
+      "unit": "trace",
+      "unit_id": "0102030405060708090a0b0c0d0e0f10",
+      "context_id": "9bd5ed860be76a41c08290250d7be9cea27e47d5c7f964b3eb8915e60379a9fd"
+    },
+    {
+      "name": "an llm request",
+      "workspace_id": "0192f0f0-0000-7000-8000-00000000000a",
+      "unit": "llm_request",
+      "unit_id": "0102030405060708090a0b0c0d0e0f10/3",
+      "context_id": "9d828ffeb86e733cdf0b2cb868695891c68623a470d9bbfe6427fc63b213d381"
+    },
+    {
+      "name": "a unit id with a colon and non-ASCII text",
+      "workspace_id": "0192f0f0-0000-7000-8000-00000000000a",
+      "unit": "end_user",
+      "unit_id": "tenant:Zoë 東京",
+      "context_id": "59de9bb70f82ca556d46c467c6fa1dd3e22623b3bfdb475f01d01c54f5ee8c14"
+    },
+    {
+      "name": "another workspace hashes apart",
+      "workspace_id": "0192f0f0-0000-7000-8000-00000000000b",
+      "unit": "session",
+      "unit_id": "session-4",
+      "context_id": "8e2ceec65c64e0710dcddfa7150d3970f37dfe6114e7b41c9cd70c802ba0d5de"
+    }
+  ]
+}

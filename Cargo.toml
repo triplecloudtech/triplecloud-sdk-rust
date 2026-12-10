@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/triplecloud-evaluator"]
+members = ["crates/triplecloud-evaluator", "crates/triplecloud-rig", "crates/triplecloud-sdk"]
 
 [workspace.package]
 version = "0.1.0"
@@ -32,6 +32,44 @@ hmac       = "0.13"
 # base64url text of the session ticket (`ticket`). The SIMD path is left out: it adds `unsafe` code
 # and buys nothing for a ticket of a few hundred bytes.
 base64     = { version = "0.23", default-features = false, features = ["alloc"] }
+# Ed25519 verification of signed bundles (`triplecloud-sdk`): pure Rust, the algorithm the control
+# plane signs with.
+ed25519-dalek = "3"
+# Instants of bundle envelopes and signing keys (`triplecloud-sdk`), read as RFC 3339 on the keys
+# route.
+time = { version = "0.3", features = ["serde", "parsing", "formatting", "macros"] }
+
+# The held bundle, swapped atomically by delivery and read lock-free on every LLM call.
+arc-swap = "1"
+# Randomness of the poll jitter and of a per-process session ticket key.
+getrandom = "0.3"
+# The delivery service's HTTP client. rustls only: no system OpenSSL for SDK users to provide.
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream"] }
+# The runtime's background tasks (poll loop, kill stream) and file I/O off the reactor.
+tokio = { version = "1", features = ["rt", "sync", "time", "fs"] }
+# The trace context a scope is keyed by and the W3C Baggage a session ticket travels in; spans,
+# span events and log records later. The API only: the customer installs the SDK and exporter.
+opentelemetry = { version = "0.33", default-features = false, features = ["trace", "logs"] }
+# The JSON Schema of declared parameters.
+schemars = "1"
+# The in-memory exporters that receive the runtime's spans and log records in its tests.
+opentelemetry_sdk = { version = "0.33", default-features = false, features = ["testing"] }
+# The stub delivery service of the runtime's tests.
+axum = "0.8"
+# The body of the stub's kill stream.
+futures-util = { version = "0.3", default-features = false }
+# Checks an exported schema as the control plane does when CI publishes it.
+jsonschema = { version = "0.65", default-features = false }
+
+# The Rig adapter (`triplecloud-rig`): the agent runtime whose hooks it implements, Rig's core
+# types, and the session store its tickets are kept in. Rig 0.45 and later need rustc 1.97.1, the
+# toolchain `rust-toolchain.toml` pins; the other crates keep the workspace's older minimum.
+rig-agent  = { version = "0.47.2", default-features = false }
+rig-core   = { version = "0.47.2", default-features = false }
+rig-memory = "0.47.2"
+
+triplecloud-evaluator = { path = "crates/triplecloud-evaluator" }
+triplecloud-sdk       = { path = "crates/triplecloud-sdk" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

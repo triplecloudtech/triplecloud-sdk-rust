@@ -434,6 +434,14 @@ impl<'s> StudyDecision<'s> {
     pub const fn reason(&self) -> AssignmentReason {
         self.reason
     }
+
+    /// The names of the parameters the arm the request is in lays over the document's, in name
+    /// order; none when the request is in no arm.
+    pub fn arm_parameter_names(&self) -> impl Iterator<Item = &'s str> + use<'s> {
+        self.arm
+            .into_iter()
+            .flat_map(|arm| arm.parameters().keys().map(String::as_str))
+    }
 }
 
 /// Why a request is, or is not, in an arm of a study.
@@ -641,6 +649,42 @@ mod tests {
             override_texts(config),
             vec![("model", "\"o5\""), ("tone", "\"long\"")]
         );
+    }
+
+    #[test]
+    fn a_study_names_the_parameters_of_its_arm_and_none_without_one() {
+        let arms = [
+            arm(
+                "both",
+                0,
+                U1_SLOT + 1,
+                &json!({ "tone": "short", "model": "o5" }),
+            ),
+            arm("none", U1_SLOT + 1, 10_000, &json!({})),
+        ];
+        let snapshot = snapshot(vec![config(
+            "assistant",
+            "v1",
+            &document(
+                &json!({ "model": "base", "tone": "long" }),
+                &[study("planner", "end_user", "l", &exclude(), &arms)],
+            ),
+        )]);
+        let cases = [
+            (
+                RequestContext::new().with_end_user_id("u1"),
+                vec!["model", "tone"],
+            ),
+            (RequestContext::new().with_end_user_id("u2"), vec![]),
+            (RequestContext::new(), vec![]),
+        ];
+        for (context, expected) in cases {
+            let decision = evaluate_one(&snapshot, "assistant", &context);
+            let names: Vec<_> = evaluated(&decision).studies()[0]
+                .arm_parameter_names()
+                .collect();
+            assert_eq!(names, expected, "{context:?}");
+        }
     }
 
     #[test]
